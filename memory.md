@@ -614,3 +614,13 @@ earlier on-hold list above.
   have `VERCEL_ENV=production`, so the ribbon can't appear on the live
   site even when this code is merged into `Production-Branch`. Do not
   change it to depend on the branch name or a hard-coded flag.
+
+## 2026-11-28 — Sign-in lands on the right portal for the new account
+
+Bug: signing in as a school account while a Super Admin session was still
+open landed back on the Super Admin portal. `loginAction` picked the
+destination from `auth()`, which inside the same request still reads the
+browser's old session cookie. It now looks up the role of the account that
+just signed in (`lib/home-for-role.ts`, same SUPER_ADMIN / PLATFORM_STAFF
+split as middleware.ts) and returns it to `LoginForm`, which does a full
+page load so the portal renders with the new session cookie only.
