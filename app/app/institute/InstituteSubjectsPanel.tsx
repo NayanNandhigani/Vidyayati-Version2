@@ -2,12 +2,12 @@
 
 import { useKeepFormValues } from "@/components/form/useKeepFormValues";
 import { useActionState, useState, useTransition } from "react";
-import { createSubject, deleteSubject, setClassSubjectTeacher, type FormState } from "./actions";
+import { createSubject, deleteSubject, setClassSubjectTaught, setClassSubjectTeacher, type FormState } from "./actions";
 import { updateSubjectDetail } from "./depth-actions";
 
 type ClassOption = { id: string; grade: string; section: string };
 type Staff = { id: string; name: string };
-type Subject = { id: string; name: string; teacherByClass: Record<string, string>; isElective: boolean; credits: number | null };
+type Subject = { id: string; name: string; teacherByClass: Record<string, string | null>; isElective: boolean; credits: number | null };
 
 const initialState: FormState = {};
 
@@ -43,7 +43,7 @@ export default function InstituteSubjectsPanel({ subjects, classes, staff, showC
           </label>
 
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>Assign to classes (optional — you can also do this later)</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>Which classes is this subject taught in? Tick the classes, and pick a teacher now or later.</div>
             <ClassTeacherTable classes={classes} staff={staff} teacherByClass={{}} mode="form" />
           </div>
 
@@ -71,14 +71,20 @@ function ClassTeacherTable({
   staff,
   teacherByClass,
   mode,
+  onToggle,
   onAssign,
 }: {
   classes: ClassOption[];
   staff: Staff[];
-  teacherByClass: Record<string, string>;
+  teacherByClass: Record<string, string | null>;
   mode: "form" | "live";
+  onToggle?: (classId: string, taught: boolean) => void;
   onAssign?: (classId: string, staffId: string) => void;
 }) {
+  // In the add form nothing is saved until "Add subject", so the ticks live
+  // here; in live mode they come from the saved assignments.
+  const [formTicked, setFormTicked] = useState<Record<string, boolean>>({});
+
   if (classes.length === 0) {
     return <div style={{ padding: 12, fontSize: 12.5, color: "var(--muted)", border: "1px solid var(--line)", borderRadius: 8 }}>No classes set up yet.</div>;
   }
@@ -87,7 +93,7 @@ function ClassTeacherTable({
     <div style={{ maxHeight: 320, overflowY: "auto", padding: 2 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10 }}>
         {classes.map((c) => {
-          const assigned = !!teacherByClass[c.id];
+          const assigned = mode === "live" ? c.id in teacherByClass : !!formTicked[c.id];
           return (
             <div
               key={c.id}
@@ -101,24 +107,36 @@ function ClassTeacherTable({
                 background: assigned ? "var(--teal-tint)" : "var(--paper)",
               }}
             >
-              <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  name={mode === "form" ? `class_${c.id}` : undefined}
+                  checked={assigned}
+                  onChange={(e) => {
+                    if (mode === "form") setFormTicked((t) => ({ ...t, [c.id]: e.target.checked }));
+                    else onToggle?.(c.id, e.target.checked);
+                  }}
+                />
                 Class {c.grade}-{c.section}
-              </div>
-              <select
-                key={mode === "live" ? `${c.id}-${teacherByClass[c.id] ?? "none"}` : undefined}
-                name={mode === "form" ? `teacher_${c.id}` : undefined}
-                className="in"
-                defaultValue={teacherByClass[c.id] ?? ""}
-                onChange={mode === "live" && onAssign ? (e) => onAssign(c.id, e.target.value) : undefined}
-                style={{ background: "var(--card)", fontSize: 11.5 }}
-              >
-                <option value="">— Not taught here —</option>
-                {staff.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
+              </label>
+              {assigned && (
+                <select
+                  key={mode === "live" ? `${c.id}-${teacherByClass[c.id] ?? "none"}` : undefined}
+                  name={mode === "form" ? `teacher_${c.id}` : undefined}
+                  className="in"
+                  aria-label={`Teacher for Class ${c.grade}-${c.section}`}
+                  defaultValue={teacherByClass[c.id] ?? ""}
+                  onChange={mode === "live" && onAssign ? (e) => onAssign(c.id, e.target.value) : undefined}
+                  style={{ background: "var(--card)", fontSize: 11.5 }}
+                >
+                  <option value="">— No teacher yet —</option>
+                  {staff.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           );
         })}
@@ -140,6 +158,12 @@ function SubjectRow({ subject, classes, staff, showCapacity }: { subject: Subjec
     startTransition(async () => {
       const res = await deleteSubject(subject.id);
       setError(res.error ?? null);
+    });
+  }
+
+  function handleToggle(classId: string, taught: boolean) {
+    startTransition(async () => {
+      await setClassSubjectTaught(classId, subject.id, taught);
     });
   }
 
@@ -206,7 +230,7 @@ function SubjectRow({ subject, classes, staff, showCapacity }: { subject: Subjec
       </div>
       {expanded && (
         <div style={{ border: "1px solid var(--line)", borderTop: "none", borderRadius: "0 0 8px 8px", padding: 10, background: "var(--card)" }}>
-          <ClassTeacherTable classes={classes} staff={staff} teacherByClass={subject.teacherByClass} mode="live" onAssign={handleAssign} />
+          <ClassTeacherTable classes={classes} staff={staff} teacherByClass={subject.teacherByClass} mode="live" onToggle={handleToggle} onAssign={handleAssign} />
         </div>
       )}
       {error && <div style={{ color: "var(--critical)", fontSize: 12, padding: "4px 14px" }}>{error}</div>}
