@@ -1,10 +1,11 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
-import { auth, signIn } from "@/auth";
+import { signIn } from "@/auth";
+import { db } from "@/lib/db";
+import { homeForRole } from "@/lib/home-for-role";
 
-export type LoginState = { error?: string };
+export type LoginState = { error?: string; redirectTo?: string };
 
 export async function loginAction(_prevState: LoginState, formData: FormData): Promise<LoginState> {
   const username = formData.get("username");
@@ -31,7 +32,15 @@ export async function loginAction(_prevState: LoginState, formData: FormData): P
     throw error;
   }
 
-  const session = await auth();
-  const destination = session?.user.role === "SUPER_ADMIN" ? "/super-admin/dashboard" : "/app/dashboard";
-  redirect(destination);
+  // Decide where to go from the account that just signed in, not from
+  // auth(): inside this same request auth() still reads the browser's
+  // previous session cookie, so signing in as a school account while a
+  // Super Admin session was open used to land back on the Super Admin
+  // portal. The browser then does a full page load (see LoginForm.tsx) so
+  // the next page is rendered with the new session cookie only.
+  const user = await db.user.findUnique({
+    where: { username: username.trim().toLowerCase() },
+    select: { role: true },
+  });
+  return { redirectTo: homeForRole(user?.role) };
 }

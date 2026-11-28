@@ -1,7 +1,7 @@
 "use client";
 
 import { useKeepFormValues } from "@/components/form/useKeepFormValues";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -9,6 +9,12 @@ const initialState: LoginState = {};
 export default function LoginForm() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
   const keep = useKeepFormValues(state);
+
+  // Full page load (not a client-side navigation) so the portal is rendered
+  // with the session cookie the sign-in just set, replacing any older one.
+  useEffect(() => {
+    if (state.redirectTo) window.location.replace(state.redirectTo);
+  }, [state.redirectTo]);
 
   return (
     <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -41,7 +47,7 @@ export default function LoginForm() {
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !!state.redirectTo}
         style={{
           marginTop: 4,
           background: "var(--marigold)",
@@ -55,7 +61,7 @@ export default function LoginForm() {
           opacity: pending ? 0.7 : 1,
         }}
       >
-        {pending ? "Signing in…" : "Sign in"}
+        {pending || state.redirectTo ? "Signing in…" : "Sign in"}
       </button>
     </form>
   );
