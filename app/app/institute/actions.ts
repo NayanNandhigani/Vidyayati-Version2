@@ -7,6 +7,7 @@ import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { promoteStudent } from "@/lib/domain/enrollment";
 import { applyFeePlan, generateInstalmentsForClass, regenerateInstalmentsForGrade, type FeePlanTerm, type InstalmentPlanResult } from "@/lib/fee-instalments";
 import { runAction, UserError } from "@/lib/action-result";
+import { countByClass, subjectInUseMessage } from "@/lib/subject-usage";
 
 async function requireAdmin() {
   const session = await auth();
@@ -181,16 +182,22 @@ export async function deleteSubject(subjectId: string): Promise<{ error?: string
   await requireAdmin();
   const sdb = await getScopedDb();
 
-  const [timetableSlots, examSubjects, homework, classAssignments] = await Promise.all([
-    sdb.timetableSlot.count({ where: { subjectId } }),
-    sdb.examSubject.count({ where: { subjectId } }),
-    sdb.homework.count({ where: { subjectId } }),
-    sdb.classSubjectTeacher.count({ where: { subjectId } }),
+  const subject = await sdb.subject.findUniqueOrThrow({ where: { id: subjectId }, select: { name: true } });
+  const cls = { select: { grade: true, section: true } };
+  const [classLinks, timetableSlots, examSubjects, homework] = await Promise.all([
+    sdb.classSubjectTeacher.findMany({ where: { subjectId }, select: { class: { select: { grade: true, section: true, year: { select: { label: true, isCurrent: true } } } } } }),
+    sdb.timetableSlot.findMany({ where: { subjectId }, select: { class: cls } }),
+    sdb.examSubject.findMany({ where: { subjectId }, select: { exam: { select: { name: true, class: cls } } } }),
+    sdb.homework.findMany({ where: { subjectId }, select: { class: cls } }),
   ]);
 
-  if (timetableSlots + examSubjects + homework + classAssignments > 0) {
-    return { error: "This subject is in use (timetable, exams, homework, or class mapping) — remove those first." };
-  }
+  const inUse = subjectInUseMessage(subject.name, {
+    classLinks: classLinks.map((l) => ({ grade: l.class.grade, section: l.class.section, yearLabel: l.class.year.label, isCurrentYear: l.class.year.isCurrent })),
+    timetableByClass: countByClass(timetableSlots),
+    exams: examSubjects.map((e) => ({ examName: e.exam.name, className: `${e.exam.class.grade}-${e.exam.class.section}` })),
+    homeworkByClass: countByClass(homework),
+  });
+  if (inUse) return { error: inUse };
 
   await sdb.subject.delete({ where: { id: subjectId } });
   revalidatePath("/app/institute");
