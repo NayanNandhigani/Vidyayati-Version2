@@ -1141,8 +1141,11 @@ model ClassSubjectTeacher {
   class     Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
   subjectId String       @map("subject_id")
   subject   Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  staffId   String       @map("staff_id")
-  staff     StaffProfile @relation(fields: [staffId], references: [id])
+  // Optional: a subject can be marked as taught in a class before a
+  // teacher is chosen. Restrict kept explicit so making the column nullable
+  // doesn't flip Prisma's default to SET NULL.
+  staffId   String?       @map("staff_id")
+  staff     StaffProfile? @relation(fields: [staffId], references: [id], onDelete: Restrict)
 
   @@unique([classId, subjectId])
   @@index([schoolId])
