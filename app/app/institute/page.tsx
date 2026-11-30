@@ -190,7 +190,7 @@ async function SubjectsPanelData({ sdb, yearId, showCapacity }: { sdb: Awaited<R
   const classIds = classes.map((c) => c.id);
   const assignments = classIds.length > 0 ? await sdb.classSubjectTeacher.findMany({ where: { classId: { in: classIds } } }) : [];
 
-  const teacherByClassBySubject = new Map<string, Record<string, string>>();
+  const teacherByClassBySubject = new Map<string, Record<string, string | null>>();
   for (const a of assignments) {
     const map = teacherByClassBySubject.get(a.subjectId) ?? {};
     map[a.classId] = a.staffId;

@@ -150,21 +150,27 @@ export async function createSubject(_prevState: FormState, formData: FormData): 
 
   const subject = await sdb.subject.create({ data: scopedCreateData<Prisma.SubjectUncheckedCreateInput>({ name: nameTrim }) });
 
+  // A class is included when its box is ticked; the teacher is optional and
+  // can be chosen now or later.
   const assignments = classes
-    .map((c) => ({ classId: c.id, staffId: formData.get(`teacher_${c.id}`) }))
-    .filter((a): a is { classId: string; staffId: string } => typeof a.staffId === "string" && a.staffId.length > 0);
+    .filter((c) => formData.get(`class_${c.id}`) === "on")
+    .map((c) => {
+      const staffId = formData.get(`teacher_${c.id}`);
+      return { classId: c.id, staffId: typeof staffId === "string" && staffId.length > 0 ? staffId : null };
+    });
 
   if (assignments.length > 0) {
     // staffId comes straight from client form data — validate every one
-    // belongs to this school before it's attached to the new subject.
-    const validStaff = await sdb.staffProfile.findMany({ where: { id: { in: assignments.map((a) => a.staffId) } }, select: { id: true } });
+    // belongs to this school before it's attached to the new subject. An
+    // unknown teacher id is dropped (class still assigned, no teacher).
+    const requestedStaffIds = assignments.map((a) => a.staffId).filter((id): id is string => id !== null);
+    const validStaff = requestedStaffIds.length > 0 ? await sdb.staffProfile.findMany({ where: { id: { in: requestedStaffIds } }, select: { id: true } }) : [];
     const validStaffIds = new Set(validStaff.map((s) => s.id));
-    const validAssignments = assignments.filter((a) => validStaffIds.has(a.staffId));
-    if (validAssignments.length > 0) {
-      await sdb.classSubjectTeacher.createMany({
-        data: validAssignments.map((a) => scopedCreateData<Prisma.ClassSubjectTeacherUncheckedCreateInput>({ classId: a.classId, subjectId: subject.id, staffId: a.staffId })),
-      });
-    }
+    await sdb.classSubjectTeacher.createMany({
+      data: assignments.map((a) =>
+        scopedCreateData<Prisma.ClassSubjectTeacherUncheckedCreateInput>({ classId: a.classId, subjectId: subject.id, staffId: a.staffId && validStaffIds.has(a.staffId) ? a.staffId : null })
+      ),
+    });
   }
 
   revalidatePath("/app/institute");
@@ -268,14 +274,34 @@ export async function setClassSubjectTeacher(classId: string, subjectId: string,
   await sdb.subject.findUniqueOrThrow({ where: { id: subjectId }, select: { id: true } });
   if (staffId) await sdb.staffProfile.findUniqueOrThrow({ where: { id: staffId }, select: { id: true } });
 
-  if (!staffId) {
-    await sdb.classSubjectTeacher.deleteMany({ where: { classId, subjectId } });
-  } else {
+  // Choosing "No teacher yet" keeps the subject assigned to the class and
+  // only clears the teacher. Unassigning is done with setClassSubjectTaught.
+  await sdb.classSubjectTeacher.upsert({
+    where: { classId_subjectId: { classId, subjectId } },
+    update: { staffId: staffId || null },
+    create: scopedCreateData<Prisma.ClassSubjectTeacherUncheckedCreateInput>({ classId, subjectId, staffId: staffId || null }),
+  });
+
+  revalidatePath("/app/institute");
+}
+
+export async function setClassSubjectTaught(classId: string, subjectId: string, taught: boolean) {
+  await requireAdmin();
+  const sdb = await getScopedDb();
+
+  // Client-supplied ids: tenant-scoped lookups throw on a foreign id before
+  // the create below can run.
+  await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { id: true } });
+  await sdb.subject.findUniqueOrThrow({ where: { id: subjectId }, select: { id: true } });
+
+  if (taught) {
     await sdb.classSubjectTeacher.upsert({
       where: { classId_subjectId: { classId, subjectId } },
-      update: { staffId },
-      create: scopedCreateData<Prisma.ClassSubjectTeacherUncheckedCreateInput>({ classId, subjectId, staffId }),
+      update: {},
+      create: scopedCreateData<Prisma.ClassSubjectTeacherUncheckedCreateInput>({ classId, subjectId, staffId: null }),
     });
+  } else {
+    await sdb.classSubjectTeacher.deleteMany({ where: { classId, subjectId } });
   }
 
   revalidatePath("/app/institute");
