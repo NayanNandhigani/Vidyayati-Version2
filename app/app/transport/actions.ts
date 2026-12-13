@@ -48,7 +48,16 @@ export async function updateRouteVehicleAndFee(routeId: string, vehicleId: strin
     requireMoney(feeAmount, "Route fee");
     const sdb = await getScopedDb();
     if (vehicleId) await sdb.transportVehicle.findUniqueOrThrow({ where: { id: vehicleId }, select: { id: true } });
+    const before = await sdb.transportRoute.findUniqueOrThrow({ where: { id: routeId }, select: { feeAmount: true } });
     await sdb.transportRoute.update({ where: { id: routeId }, data: { vehicleId, feeAmount } });
+    // The route's fee is what its students are billed for Transport, so a
+    // changed fee refreshes their unpaid instalments (paid ones never change).
+    const oldFee = before.feeAmount != null ? Number(before.feeAmount) : null;
+    if (oldFee !== feeAmount) {
+      const riders = await sdb.studentTransportAssignment.findMany({ where: { routeId }, select: { studentId: true } });
+      for (const r of riders) await refreshInstalmentsForStudent(sdb, r.studentId);
+      if (riders.length > 0) revalidatePath("/app/fees");
+    }
     revalidatePath("/app/transport");
   }, "updateRouteVehicleAndFee");
 }

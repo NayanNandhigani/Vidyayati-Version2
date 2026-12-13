@@ -3,8 +3,8 @@ import type { ScopedDb } from "./tenant-db";
 import { scopedCreateData } from "./tenant-db";
 
 // Fee heads billed as a flat amount per eligible student (the FeeStructure
-// row's own `amount`), rather than split proportionally against the
-// student's chargedFee. Only students with the matching assignment are
+// row's own `amount`, or for Transport the student's route fee), rather
+// than split proportionally against the student's chargedFee. Only students with the matching assignment are
 // eligible. Any other head (including the default "Tuition") is billed
 // proportionally — see computeAndApply below.
 const FLAT_HEAD_ELIGIBILITY: Record<string, "transport" | "hostel"> = {
@@ -52,7 +52,7 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
         firstName: true,
         surname: true,
         chargedFee: true,
-        transportAssignment: { select: { studentId: true } },
+        transportAssignment: { select: { route: { select: { feeAmount: true } } } },
         hostelAllocations: { select: { id: true }, take: 1 },
       },
     }),
@@ -94,7 +94,14 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
       if (flatEligibility === "hostel" && student.hostelAllocations.length === 0) continue;
 
       let amounts: number[];
-      if (flatEligibility !== undefined) {
+      if (flatEligibility === "transport") {
+        // Each route bills its own fee (Nayan, 2026-12-13): the route's
+        // fee is charged for every term of the grade's Transport plan, which
+        // supplies the terms and due dates. A route with no fee set falls
+        // back to the plan's own amount.
+        const routeFee = student.transportAssignment?.route.feeAmount;
+        amounts = rows.map((r) => (routeFee != null ? Number(routeFee) : Number(r.amount)));
+      } else if (flatEligibility !== undefined) {
         amounts = rows.map((r) => Number(r.amount));
       } else {
         if (effectiveTotal == null) continue; // no charged/actual fee set yet — nothing to bill
