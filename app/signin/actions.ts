@@ -24,7 +24,7 @@ export async function loginAction(_prevState: LoginState, formData: FormData): P
       // server misconfiguration — log the real cause instead of masking
       // it as "wrong password", which makes that class of bug undebuggable.
       if (error.type === "CredentialsSignin") {
-        return { error: "Incorrect username or password." };
+        return { error: "Incorrect username or password. After 5 wrong tries in a row, sign-in is paused for 15 minutes." };
       }
       console.error("Sign-in failed with a non-credentials auth error:", error);
       return { error: "Sign-in is temporarily unavailable. Please try again shortly." };
