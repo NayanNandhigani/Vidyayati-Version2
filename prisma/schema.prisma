@@ -2207,6 +2207,11 @@ model TransportRoute {
   // zone concept, since a route is already the natural grouping.
   feeAmount Decimal? @map("fee_amount") @db.Decimal(10, 2)
 
+  // Which trip of its vehicle this route is (1, 2, ...). Routes on the same
+  // vehicle and trip share the vehicle's seats; different trips each get
+  // the full capacity (Nayan, 2026-12-13). Existing routes default to 1.
+  tripNumber Int @default(1) @map("trip_number")
+
   stops       TransportStop[]
   assignments StudentTransportAssignment[]
   attendance  TransportAttendance[]

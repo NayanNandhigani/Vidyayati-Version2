@@ -29,6 +29,17 @@ export default function NewRouteForm({ vehicles }: { vehicles: { id: string; veh
         </select>
       </label>
       <label className="field">
+        Trip of this vehicle
+        <select className="in" name="tripNumber" defaultValue="1">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              Trip {n}
+            </option>
+          ))}
+        </select>
+        <span style={{ fontSize: 11, color: "var(--faint)" }}>Routes on the same vehicle and trip share its seats. A different trip gets the full seat count.</span>
+      </label>
+      <label className="field">
         Transport fee (₹/term)
         <input className="in mono" type="number" min={0} name="feeAmount" placeholder="5000" />
         <span style={{ fontSize: 11, color: "var(--faint)" }}>Billed to each student on this route, for every term in the grade&apos;s Transport fee plan.</span>

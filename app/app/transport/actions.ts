@@ -8,6 +8,7 @@ import { requireModuleAccess } from "@/lib/permissions";
 import { parseMoney } from "@/lib/validation";
 import { UserError, requireMoney, runAction, type ActionResult } from "@/lib/action-result";
 import { refreshInstalmentsForStudent } from "@/lib/fee-instalments";
+import { parseTripNumber } from "@/lib/transport";
 import type { ScopedDb } from "@/lib/tenant-db";
 
 export type FormState = { error?: string };
@@ -19,6 +20,8 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
   const name = formData.get("name");
   const vehicleId = formData.get("vehicleId");
   const feeAmount = formData.get("feeAmount");
+  const trip = parseTripNumber(formData.get("tripNumber"));
+  if ("error" in trip) return { error: trip.error };
 
   if (typeof name !== "string" || !name.trim()) return { error: "Route name is required." };
   const fee = parseMoney(feeAmount, "Route fee");
@@ -35,6 +38,7 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
       name: name.trim(),
       vehicleId: vehicleIdValue,
       feeAmount: fee.value,
+      tripNumber: trip.value,
     }),
   });
 
@@ -42,14 +46,28 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
   redirect(`/app/transport?tab=routes&route=${route.id}`);
 }
 
-export async function updateRouteVehicleAndFee(routeId: string, vehicleId: string | null, feeAmount: number | null) {
+export async function updateRouteVehicleAndFee(routeId: string, vehicleId: string | null, feeAmount: number | null, tripNumber = 1) {
   return runAction(async () => {
     await requireModuleAccess("Transport", "EDIT");
     requireMoney(feeAmount, "Route fee");
     const sdb = await getScopedDb();
-    if (vehicleId) await sdb.transportVehicle.findUniqueOrThrow({ where: { id: vehicleId }, select: { id: true } });
-    const before = await sdb.transportRoute.findUniqueOrThrow({ where: { id: routeId }, select: { feeAmount: true } });
-    await sdb.transportRoute.update({ where: { id: routeId }, data: { vehicleId, feeAmount } });
+    const trip = parseTripNumber(tripNumber);
+    if ("error" in trip) throw new UserError(trip.error);
+    const before = await sdb.transportRoute.findUnique({ where: { id: routeId }, select: { feeAmount: true, vehicleId: true, tripNumber: true, _count: { select: { assignments: true } } } });
+    if (!before) throw new UserError("This route no longer exists. Please refresh the page.");
+    if (vehicleId) {
+      const vehicle = await sdb.transportVehicle.findUnique({ where: { id: vehicleId }, select: { id: true, capacity: true } });
+      if (!vehicle) throw new UserError("That vehicle could not be found.");
+      // Moving this route onto a vehicle/trip must not overfill it.
+      const moving = before.vehicleId !== vehicleId || before.tripNumber !== trip.value;
+      if (moving && vehicle.capacity != null && before._count.assignments > 0) {
+        const others = await sdb.studentTransportAssignment.count({ where: { route: { vehicleId, tripNumber: trip.value, id: { not: routeId } } } });
+        if (others + before._count.assignments > vehicle.capacity) {
+          throw new UserError(`That would put ${others + before._count.assignments} students on a ${vehicle.capacity}-seat vehicle for Trip ${trip.value}. Choose another trip or vehicle.`);
+        }
+      }
+    }
+    await sdb.transportRoute.update({ where: { id: routeId }, data: { vehicleId, feeAmount, tripNumber: trip.value } });
     // The route's fee is what its students are billed for Transport, so a
     // changed fee refreshes their unpaid instalments (paid ones never change).
     const oldFee = before.feeAmount != null ? Number(before.feeAmount) : null;
@@ -174,7 +192,7 @@ async function refreshStudentInstalments(sdb: ScopedDb, studentId: string) {
  * Assigns (or re-assigns) a student to a route + one of its stops — upserts
  * on studentId, since a student can only ever be on one route at a time.
  * Capacity belongs to the vehicle, so seats are counted across every route
- * that vehicle runs. Returns { error } for a full vehicle rather than
+ * that vehicle runs on the same trip (different trips each get full seats). Returns { error } for a full vehicle rather than
  * throwing, so the message reaches the user in production.
  */
 export async function assignStudentToRoute(studentId: string, routeId: string, stopId: string): Promise<ActionResult> {
@@ -192,9 +210,9 @@ export async function assignStudentToRoute(studentId: string, routeId: string, s
 
     const vehicle = route.vehicle;
     if (vehicle?.capacity != null) {
-      const seated = await sdb.studentTransportAssignment.count({ where: { route: { vehicleId: vehicle.id }, studentId: { not: studentId } } });
+      const seated = await sdb.studentTransportAssignment.count({ where: { route: { vehicleId: vehicle.id, tripNumber: route.tripNumber }, studentId: { not: studentId } } });
       if (seated >= vehicle.capacity) {
-        throw new UserError(`This vehicle is full (${seated}/${vehicle.capacity} seats). Increase capacity or choose another vehicle.`);
+        throw new UserError(`This vehicle is full on Trip ${route.tripNumber} (${seated}/${vehicle.capacity} seats). Increase capacity, or choose another vehicle or trip.`);
       }
     }
 
