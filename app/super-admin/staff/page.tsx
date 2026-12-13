@@ -8,6 +8,7 @@ import NewPlatformStaffForm from "./NewPlatformStaffForm";
 import PlatformStaffDetail, { type PlatformStaffRow } from "./PlatformStaffDetail";
 import type { AccessLevel } from "@prisma/client";
 import { passwordStatus } from "@/lib/initial-password-value";
+import { readPasswordFlash } from "@/lib/password-flash";
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ staff?: string; new?: string }> }) {
   await requirePlatformModuleAccess("Staff", "VIEW");
@@ -40,7 +41,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const platformStaff = rows.filter((r) => r.role === "PLATFORM_STAFF").length;
   const active = rows.filter((r) => r.status === "ACTIVE").length;
 
-  const selected = rows.find((r) => r.userId === params.staff);
+  const selectedRow = rows.find((r) => r.userId === params.staff);
+  const selected = selectedRow ? { ...selectedRow, flashPassword: await readPasswordFlash(selectedRow.username) } : undefined;
   const canManage = session?.user.role === "SUPER_ADMIN";
 
   return (

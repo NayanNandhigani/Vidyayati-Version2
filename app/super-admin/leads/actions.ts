@@ -8,6 +8,7 @@ import { requirePlatformModuleAccess } from "@/lib/permissions";
 import { generateSchoolCode } from "@/lib/school-code";
 import { readAddress, readContactAddress } from "@/lib/address";
 import { initialPasswordFields } from "@/lib/initial-password";
+import { setPasswordFlash } from "@/lib/password-flash";
 
 const AADHAR_PATTERN = /^\d{12}$/;
 function validateAadhar(formData: FormData): string | null | "INVALID" {
@@ -171,7 +172,7 @@ export async function convertToSchool(_prevState: FormState, formData: FormData)
         state: lead.state,
         country: lead.country,
         postalCode: lead.postalCode,
-        users: { create: { name: adminName.trim(), username, ...initialPassword, role: "SCHOOL_ADMIN" } },
+        users: { create: { name: adminName.trim(), username, ...initialPassword.data, role: "SCHOOL_ADMIN" } },
         contactPerson: {
           create: {
             name: lead.contactName,
@@ -217,6 +218,7 @@ export async function convertToSchool(_prevState: FormState, formData: FormData)
     }
   }
 
+  await setPasswordFlash(username, initialPassword.password);
   revalidatePath("/super-admin/leads");
   revalidatePath("/super-admin/schools");
   redirect(`/super-admin/schools/${school.id}?tab=access`);

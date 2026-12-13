@@ -12,7 +12,7 @@ export default function AddGuardianForm({ studentId }: { studentId: string }) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [newLogin, setNewLogin] = useState<{ username: string; name: string } | null>(null);
+  const [newLogin, setNewLogin] = useState<{ username: string; password: string; name: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   function save() {
@@ -23,7 +23,7 @@ export default function AddGuardianForm({ studentId }: { studentId: string }) {
         return;
       }
       setError(null);
-      if (res.loginUsername) setNewLogin({ username: res.loginUsername, name });
+      if (res.loginUsername && res.loginPassword) setNewLogin({ username: res.loginUsername, password: res.loginPassword, name });
       setName("");
       setPhone("");
       setEmail("");
@@ -34,7 +34,7 @@ export default function AddGuardianForm({ studentId }: { studentId: string }) {
   if (newLogin) {
     return (
       <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-        <InitialLoginNotice name={newLogin.name} username={newLogin.username} />
+        <InitialLoginNotice name={newLogin.name} username={newLogin.username} password={newLogin.password} />
         <span onClick={() => { setNewLogin(null); setOpen(false); }} style={{ fontSize: 12, fontWeight: 700, color: "var(--marigold-deep)", cursor: "pointer" }}>
           Done
         </span>

@@ -15,7 +15,7 @@ export default function AccessControlPanel({
 }: {
   schoolId: string;
   loginBlocked: boolean;
-  admin: { id: string; name: string; username: string; passwordStatus: PasswordStatus } | null;
+  admin: { id: string; name: string; username: string; passwordStatus: PasswordStatus; flashPassword?: string | null } | null;
 }) {
   const [blockPending, startBlockTransition] = useTransition();
   const [editingAccount, setEditingAccount] = useState(false);
@@ -88,7 +88,7 @@ export default function AccessControlPanel({
               </span>
             </div>
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-              <LoginCredentials title="School Admin login" username={admin.username} status={admin.passwordStatus} onReset={() => resetSchoolAdminToInitial(schoolId, admin.id)} />
+              <LoginCredentials title="School Admin login" username={admin.username} status={admin.passwordStatus} flashPassword={admin.flashPassword} onReset={() => resetSchoolAdminToInitial(schoolId, admin.id)} />
             </div>
           </div>
         ) : (

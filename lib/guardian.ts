@@ -7,21 +7,20 @@ import { initialPasswordFields } from "@/lib/initial-password";
  * Creates (or reuses, for a returning family — e.g. a sibling already
  * enrolled, matched by phone) a Guardian/Parent account and links it to a
  * student. Every Parent needs a real User login (Parent.userId is
- * required), so a brand-new guardian also gets a User row via the same
- * one-time setup-link mechanism Staff accounts use — no password is ever
- * set directly. Username is the phone number's digits (OTP-based phone
+ * required), so a brand-new guardian also gets a User row on a random
+ * temporary password (lib/initial-password.ts). Username is the phone number's digits (OTP-based phone
  * login is a possible future replacement per claude.md, not built yet).
  *
- * Returns the one-time setup link's token when a new login was created,
- * or null when an existing guardian was reused (nothing new to hand the
- * admin) — callers should show the token to the admin inline, never in a
- * URL.
+ * Returns the new login's username and temporary password when one was
+ * created, or null when an existing guardian was reused (nothing new to
+ * hand the admin) — callers show the password to the admin once, inline,
+ * never in a URL.
  */
 export async function findOrLinkGuardian(
   sdb: ScopedDb,
   studentId: string,
   guardian: { name: string; phone: string; email: string | null; relation: ParentRelation }
-): Promise<{ username: string; guardianName: string } | null> {
+): Promise<{ username: string; guardianName: string; password: string } | null> {
   const name = guardian.name.trim();
   const phone = guardian.phone.trim();
 
@@ -52,7 +51,7 @@ export async function findOrLinkGuardian(
       phone,
       email: guardian.email?.trim() || null,
       role: "PARENT",
-      ...initialPassword,
+      ...initialPassword.data,
     }),
   });
 
@@ -64,5 +63,5 @@ export async function findOrLinkGuardian(
     data: scopedCreateData<Prisma.StudentParentLinkUncheckedCreateInput>({ studentId, parentId: parent.id, relation: guardian.relation, isPrimary: true }),
   });
 
-  return { username, guardianName: name };
+  return { username, guardianName: name, password: initialPassword.password };
 }

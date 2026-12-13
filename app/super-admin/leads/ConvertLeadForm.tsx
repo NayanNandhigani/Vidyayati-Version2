@@ -46,7 +46,7 @@ export default function ConvertLeadForm({ leadId, plans }: { leadId: string; pla
           </label>
         )}
         <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
-          Default password: <span className="mono">12345</span>
+          A random temporary password is created and shown once on the next screen.
         </div>
         {state.error && (
           <p style={{ margin: 0, fontSize: 12.5, fontWeight: 600, color: "var(--critical)", background: "var(--critical-tint)", border: "1px solid var(--critical-border)", borderRadius: 8, padding: "8px 11px" }}>

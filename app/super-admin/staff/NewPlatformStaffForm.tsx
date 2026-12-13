@@ -38,7 +38,7 @@ export default function NewPlatformStaffForm() {
         </label>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
-        Default password: <span className="mono">12345</span>. New staff start with no module access — grant it from their profile after adding them.
+        A random temporary password is shown once on their profile after saving. New staff start with no module access — grant it from their profile after adding them.
       </div>
 
       {state.error && (

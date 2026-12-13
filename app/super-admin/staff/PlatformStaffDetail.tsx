@@ -29,6 +29,7 @@ export type PlatformStaffRow = {
   department: string | null;
   dateJoined: string | null;
   passwordStatus: PasswordStatus;
+  flashPassword?: string | null;
   permissions: Record<string, AccessLevel>;
 };
 
@@ -85,7 +86,7 @@ export default function PlatformStaffDetail({ staff, canManage }: { staff: Platf
 
         {staff.role === "PLATFORM_STAFF" && (
           <div style={{ margin: "16px 0 4px" }}>
-            <LoginCredentials username={staff.username} status={staff.passwordStatus} onReset={canManage ? () => resetPlatformStaffPassword(staff.userId) : undefined} />
+            <LoginCredentials username={staff.username} status={staff.passwordStatus} flashPassword={staff.flashPassword} onReset={canManage ? () => resetPlatformStaffPassword(staff.userId) : undefined} />
           </div>
         )}
 

@@ -8,7 +8,7 @@ import { updateStaffCore, deactivateStaff, reactivateStaff, resetStaffPassword, 
 import LoginCredentials from "@/components/LoginCredentials";
 import type { PasswordStatus } from "@/lib/initial-password-value";
 
-export default function StaffActionsPanel({ staffId, fields: initialFields, userStatus, username, passwordStatus }: { staffId: string; fields: StaffCoreFields; userStatus: UserStatus; username: string; passwordStatus: PasswordStatus }) {
+export default function StaffActionsPanel({ staffId, fields: initialFields, userStatus, username, passwordStatus, flashPassword }: { staffId: string; fields: StaffCoreFields; userStatus: UserStatus; username: string; passwordStatus: PasswordStatus; flashPassword?: string | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -78,7 +78,7 @@ export default function StaffActionsPanel({ staffId, fields: initialFields, user
       {error && <div style={{ fontSize: 12, color: "var(--critical)" }}>{error}</div>}
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-        <LoginCredentials username={username} status={passwordStatus} onReset={() => resetStaffPassword(staffId)} />
+        <LoginCredentials username={username} status={passwordStatus} flashPassword={flashPassword} onReset={() => resetStaffPassword(staffId)} />
       </div>
 
       {editing && (

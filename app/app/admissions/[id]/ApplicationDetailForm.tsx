@@ -78,7 +78,7 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [admitResult, setAdmitResult] = useState<{ studentId: string; guardianUsername: string | null; guardianName: string | null } | null>(null);
+  const [admitResult, setAdmitResult] = useState<{ studentId: string; guardianUsername: string | null; guardianName: string | null; guardianPassword: string | null } | null>(null);
 
   // Pre-select the section matching what was applied for (e.g. "Class 6"
   // or "6") — falls back to the first class if nothing matches, same as
@@ -415,8 +415,8 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
       {admitResult && (
         <div style={{ background: "var(--good-tint)", border: "1px solid var(--good)", borderRadius: 8, padding: 14 }}>
           <div style={{ fontWeight: 700, color: "var(--good)", marginBottom: 6 }}>Student admitted.</div>
-          {admitResult.guardianUsername ? (
-            <InitialLoginNotice name={admitResult.guardianName} username={admitResult.guardianUsername} />
+          {admitResult.guardianUsername && admitResult.guardianPassword ? (
+            <InitialLoginNotice name={admitResult.guardianName} username={admitResult.guardianUsername} password={admitResult.guardianPassword} />
           ) : (
             <div style={{ fontSize: 12.5, color: "var(--muted)" }}>The guardian's login already existed (or none was captured) — nothing new to share.</div>
           )}
