@@ -10,6 +10,8 @@ import { computeDiscountAmount, computeLateFine } from "@/lib/fees";
 import FeesView from "./FeesView";
 import FeeSettingsPanel from "./FeeSettingsPanel";
 
+const LEFT_LABEL: Record<"ALUMNI" | "TRANSFERRED" | "INACTIVE", string> = { ALUMNI: "Alumni", TRANSFERRED: "Transferred-out", INACTIVE: "Inactive" };
+
 export default async function FeesPage() {
   const session = await auth();
   const sdb = await getScopedDb();
@@ -34,7 +36,10 @@ export default async function FeesPage() {
   const [feePlanCount, students] = await Promise.all([
     sdb.feeStructure.count({ where: { yearId: currentYear.id } }),
     sdb.student.findMany({
-      where: { status: "ACTIVE" },
+      // Active students, plus anyone who has left (transferred, inactive,
+      // alumni) but still has instalments: leavers with unpaid fees stay on
+      // this page until they've paid (Nayan, 2026-12-13).
+      where: { OR: [{ status: "ACTIVE" }, { feeInstalments: { some: {} } }] },
       include: {
         class: true,
         feeInstalments: { include: { feeStructure: true, payments: true } },
@@ -50,6 +55,7 @@ export default async function FeesPage() {
   }
 
   const rows = students.map((s) => {
+    const leftLabel = s.status === "ACTIVE" ? null : LEFT_LABEL[s.status];
     const instalments = s.feeInstalments;
     const total = instalments.reduce((sum, fi) => sum + Number(fi.amount), 0);
     const paid = s.feePayments.reduce((sum, p) => sum + Number(p.amount), 0);
@@ -72,6 +78,7 @@ export default async function FeesPage() {
     return {
       id: s.id,
       name: studentName(s),
+      leftLabel,
       className: `${s.class.grade}-${s.class.section}`,
       classId: s.classId,
       total: netTotal,
@@ -85,7 +92,7 @@ export default async function FeesPage() {
       discounts: s.feeDiscounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: Number(d.value), note: d.note })),
       adjustments: s.feeAdjustments.map((a) => ({ id: a.id, description: a.description, amount: Number(a.amount) })),
     };
-  });
+  }).filter((r) => r.leftLabel === null || r.pending > 0);
 
   const totalBilled = rows.reduce((s, r) => s + r.total, 0);
   const totalCollected = rows.reduce((s, r) => s + r.paid, 0);

@@ -101,12 +101,14 @@ independent services, never resolved). Vercel has none of that risk.
    Environment Variables** (Production, and Preview too if you want PR
    previews).
 3. Migrations run automatically as part of the build: `package.json`'s
-   `vercel-build` script (`npx prisma generate && bash scripts/migrate.sh
-   && next build`) is what Vercel runs instead of a plain `next build` —
-   it applies every pending migration, then (if
-   `BOOTSTRAP_ADMIN_USERNAME` is set) bootstraps the first Super Admin,
-   before the app itself builds. Read the one-time setup link from the
-   **build** logs (not deploy/runtime logs) in the Vercel dashboard.
+   `vercel-build` script (`npx prisma generate && next build && bash
+   scripts/migrate.sh`) is what Vercel runs instead of a plain `next build`.
+   The app is built **first**; only if that build succeeds does it apply
+   every pending migration, then (if `BOOTSTRAP_ADMIN_USERNAME` is set)
+   bootstrap the first Super Admin. A broken build therefore never leaves
+   the database migrated ahead of the code that's still live. Read the
+   one-time setup link from the **build** logs (not deploy/runtime logs)
+   in the Vercel dashboard.
 4. Deploy. Vercel gives you a `*.vercel.app` domain immediately — set
    `AUTH_URL` to it and redeploy (**Deployments → ⋯ → Redeploy**), per
    the `AUTH_URL` note in step 3 above.
