@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
-import { requireFeature, hasFeature } from "@/lib/feature-flags";
+import { requireFeature } from "@/lib/feature-flags";
 import { saveUploadedFile } from "@/lib/storage";
 
 async function schoolId() {
@@ -58,23 +58,3 @@ export async function updateHomeworkGraceDays(days: number | null) {
   revalidatePath("/app/homework");
 }
 
-/** Every still-pending (by due date, not yet submitted) homework item across a parent's linked students — for the overdue dashboard. */
-export async function getOverdueHomework(studentIds: string[]) {
-  const enabled = await hasFeature(await schoolId(), "homework.attachmentsAndDigest");
-  if (!enabled || studentIds.length === 0) return [];
-
-  const sdb = await getScopedDb();
-  const overdue = await sdb.homeworkSubmission.findMany({
-    where: { studentId: { in: studentIds }, status: "PENDING", assignment: { dueDate: { lt: new Date() } } },
-    include: { assignment: { include: { subject: true } }, student: true },
-    orderBy: { assignment: { dueDate: "asc" } },
-  });
-
-  return overdue.map((o) => ({
-    id: o.id,
-    studentName: `${o.student.firstName} ${o.student.surname}`,
-    title: o.assignment.title,
-    subject: o.assignment.subject.name,
-    dueDate: o.assignment.dueDate.toISOString(),
-  }));
-}

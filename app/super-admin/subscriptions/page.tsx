@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { requirePlatformModuleAccess } from "@/lib/permissions";
 import { formatINR } from "@/lib/format";
 import SubscriptionsView from "./SubscriptionsView";
 
 export default async function SubscriptionsPage() {
+  await requirePlatformModuleAccess("Subscriptions & Billing", "VIEW");
   const now = new Date();
   const fyStart = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1);
 

@@ -7,7 +7,7 @@ import { formatDate, studentName } from "@/lib/format";
 import { hasFeature } from "@/lib/feature-flags";
 import { effectiveStatus, classifyHomework, isActiveBucket } from "@/lib/homework";
 import { syncHomeworkRosters } from "@/lib/homework-server";
-import { getOverdueHomework } from "./depth-actions";
+import { getOverdueHomework } from "./depth-queries";
 import HomeworkBoard from "./HomeworkBoard";
 import ParentSubmissionUpload from "./ParentSubmissionUpload";
 import GraceDaysSetting from "./GraceDaysSetting";

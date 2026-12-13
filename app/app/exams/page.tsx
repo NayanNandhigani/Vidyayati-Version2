@@ -6,7 +6,7 @@ import { requireModuleAccess, getPermittedClassIds } from "@/lib/permissions";
 import { daysUntil, studentName } from "@/lib/format";
 import { gradeFor, gradeForScale, gradeColor } from "@/lib/academic";
 import { hasFeature } from "@/lib/feature-flags";
-import { getSeating, canViewExamResults } from "./depth-actions";
+import { getSeating, canViewExamResults } from "./depth-queries";
 import ExamMarksGrid from "./ExamMarksGrid";
 import ExamDepthPanel from "./ExamDepthPanel";
 import ExamPicker from "./ExamPicker";

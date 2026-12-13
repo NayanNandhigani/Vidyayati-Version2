@@ -64,12 +64,6 @@ export async function removeFeeAdjustment(adjustmentId: string) {
 }
 
 /** A sibling-discount suggestion (10% flat, editable before saving) whenever the student has at least one sibling — reuses Batch 2's sibling detection, doesn't duplicate it. */
-export async function suggestSiblingDiscount(studentId: string) {
-  const { getSiblings } = await import("../students/depth-actions");
-  const siblings = await getSiblings(studentId);
-  return siblings.length > 0;
-}
-
 export async function updateFeeSettings(latePerDay: number | null, lateGraceDays: number | null, gstNumber: string, gstRatePercent: number | null) {
   return runAction(async () => {
     const sid = await schoolId();

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
+import { grantClassAttendanceAccess, revokeClassAttendanceAccess } from "@/lib/class-attendance-access";
 import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { promoteStudent } from "@/lib/domain/enrollment";
 import { applyFeePlan, generateInstalmentsForClass, regenerateInstalmentsForGrade, type FeePlanTerm, type InstalmentPlanResult } from "@/lib/fee-instalments";
@@ -19,17 +20,7 @@ async function requireAdmin() {
 // see setClassTeacher/createClass here and addCoTeacher/removeCoTeacher in
 // depth-actions.ts, all of which call these two to keep StaffPermission in
 // sync whenever a class's teachers change.
-export async function grantClassAttendanceAccess(sdb: Awaited<ReturnType<typeof getScopedDb>>, staffId: string, classId: string) {
-  await sdb.staffPermission.upsert({
-    where: { staffId_moduleName_classId: { staffId, moduleName: "Attendance", classId } },
-    update: { accessLevel: "EDIT" },
-    create: scopedCreateData<Prisma.StaffPermissionUncheckedCreateInput>({ staffId, moduleName: "Attendance", classId, accessLevel: "EDIT" }),
-  });
-}
 
-export async function revokeClassAttendanceAccess(sdb: Awaited<ReturnType<typeof getScopedDb>>, staffId: string, classId: string) {
-  await sdb.staffPermission.deleteMany({ where: { staffId, moduleName: "Attendance", classId } });
-}
 
 export type FormState = { error?: string; success?: boolean };
 

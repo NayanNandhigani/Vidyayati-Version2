@@ -6,7 +6,7 @@ import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { hasFeature } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
-import { getStaffLeaveSummary } from "../hr-depth-actions";
+import { getStaffLeaveSummary } from "../hr-depth-queries";
 import StaffDetailTabs from "../StaffDetailTabs";
 import StaffActionsPanel from "../StaffActionsPanel";
 import Avatar from "@/components/Avatar";

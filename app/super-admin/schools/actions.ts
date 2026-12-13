@@ -11,6 +11,7 @@ import { readAddress, readContactAddress } from "@/lib/address";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags";
 import { initialPasswordFields } from "@/lib/initial-password";
 import { resetPasswordToDefault } from "@/lib/account-reset";
+import { generateSchoolCode } from "@/lib/school-code";
 
 const AADHAR_PATTERN = /^\d{12}$/;
 
@@ -29,27 +30,10 @@ export type ManageFormState = { error?: string; success?: boolean };
 
 const VALID_STATUSES: SchoolStatus[] = ["TRIAL", "ACTIVE", "EXPIRING", "OVERDUE", "CANCELLED"];
 
-export async function generateSchoolCode(name: string): Promise<string> {
-  const initials =
-    name
-      .replace(/[^a-zA-Z ]/g, "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 4) || "SCH";
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const suffix = Math.floor(1000 + Math.random() * 9000);
-    const code = `${initials}${suffix}`;
-    const existing = await db.school.findUnique({ where: { code } });
-    if (!existing) return code;
-  }
-  throw new Error("Could not generate a unique school code.");
-}
-
 export async function onboardSchool(_prevState: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
+  // Server actions can be called directly by anyone who knows the action id,
+  // so the check has to live here, not only on the page (security review #1).
+  await requirePlatformModuleAccess("Schools", "EDIT");
   const name = formData.get("name");
   const city = formData.get("city");
   const registrationNumber = formData.get("registrationNumber");

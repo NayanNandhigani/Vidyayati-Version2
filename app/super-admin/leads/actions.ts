@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { LeadSource, LeadStage, SalesActivityType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePlatformModuleAccess } from "@/lib/permissions";
-import { generateSchoolCode } from "@/app/super-admin/schools/actions";
+import { generateSchoolCode } from "@/lib/school-code";
 import { readAddress, readContactAddress } from "@/lib/address";
 import { initialPasswordFields } from "@/lib/initial-password";
 
