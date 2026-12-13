@@ -6,6 +6,7 @@ import type { SchoolStatus, SchoolDocumentCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { requirePlatformModuleAccess } from "@/lib/permissions";
+import { isSchoolModule } from "@/lib/school-modules";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 import { readAddress, readContactAddress } from "@/lib/address";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags";
@@ -187,12 +188,10 @@ export async function updateSchoolStatus(_prevState: ManageFormState, formData: 
   return { success: true };
 }
 
-const SCHOOL_MODULES = ["Students", "Employees", "Attendance", "Exams", "Homework", "Timetable", "Fees", "Accounts", "Admissions", "Transport", "Library", "Events", "Certificates", "Communication", "Reports"];
-
 export async function toggleSchoolModule(schoolId: string, moduleName: string): Promise<ManageFormState> {
   const session = await auth();
   if (session?.user.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can manage schools." };
-  if (!SCHOOL_MODULES.includes(moduleName)) return { error: "Unknown module." };
+  if (!isSchoolModule(moduleName)) return { error: "Unknown module." };
 
   const school = await db.school.findUniqueOrThrow({ where: { id: schoolId }, select: { disabledModules: true } });
   const isDisabled = school.disabledModules.includes(moduleName);

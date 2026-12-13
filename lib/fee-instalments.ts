@@ -160,6 +160,19 @@ export async function generateInstalmentsForStudent(sdb: ScopedDb, studentId: st
   return computeAndApply(sdb, classId, yearId, { dryRun: false, studentId });
 }
 
+/**
+ * Refreshes one student's instalments in their current class, e.g. after a
+ * transport or hostel assignment changes. The flat "Transport" and "Hostel"
+ * heads are only billed to students with that assignment, so without this
+ * an assign/unassign only showed up after someone regenerated the whole
+ * class. Paid instalments are never touched; non-active students are skipped.
+ */
+export async function refreshInstalmentsForStudent(sdb: ScopedDb, studentId: string): Promise<InstalmentPlanResult | null> {
+  const student = await sdb.student.findUnique({ where: { id: studentId }, select: { classId: true, class: { select: { yearId: true } } } });
+  if (!student) return null;
+  return generateInstalmentsForStudent(sdb, studentId, student.classId, student.class.yearId);
+}
+
 export type FeePlanTerm = { term: string; amount: number; dueDate: string };
 
 /**

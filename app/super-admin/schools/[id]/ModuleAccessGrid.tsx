@@ -1,21 +1,24 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toggleSchoolModule } from "../actions";
-
-const MODULES = ["Students", "Employees", "Attendance", "Exams", "Homework", "Timetable", "Fees", "Accounts", "Admissions", "Transport", "Hostel", "Library", "Events", "Certificates", "Communication", "Reports"];
+import { SCHOOL_MODULES as MODULES } from "@/lib/school-modules";
 
 export default function ModuleAccessGrid({ schoolId, disabledModules }: { schoolId: string; disabledModules: string[] }) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const disabledSet = new Set(disabledModules);
 
   function toggle(moduleName: string) {
     startTransition(async () => {
-      await toggleSchoolModule(schoolId, moduleName);
+      setError(null);
+      const result = await toggleSchoolModule(schoolId, moduleName);
+      if (result.error) setError(result.error);
     });
   }
 
   return (
+    <div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {MODULES.map((m) => {
         const enabled = !disabledSet.has(m);
@@ -39,6 +42,9 @@ export default function ModuleAccessGrid({ schoolId, disabledModules }: { school
           </button>
         );
       })}
+    </div>
+    {error && <p style={{ color: "var(--critical)", fontSize: 13, marginTop: 8 }}>{error}</p>}
+    <p style={{ color: "var(--faint)", fontSize: 12, marginTop: 8 }}>Inventory also needs its feature turned on under Feature access below.</p>
     </div>
   );
 }

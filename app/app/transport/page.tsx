@@ -8,6 +8,8 @@ import { studentName } from "@/lib/format";
 import { hasFeature } from "@/lib/feature-flags";
 import AddStopForm from "./AddStopForm";
 import RouteDetailForm from "./RouteDetailForm";
+import StopRow from "./StopRow";
+import RouteNameControls from "./RouteNameControls";
 import { VehicleColumnCard, type VehicleColumn } from "./AssignmentsPanel";
 import { AttendanceRosterPanel } from "./AttendancePanel";
 
@@ -180,7 +182,10 @@ function RoutesTab({
         {selected ? (
           <>
             <div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>{selected.name}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{selected.name}</div>
+                {canEdit && <RouteNameControls key={selected.id} routeId={selected.id} name={selected.name} />}
+              </div>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>
                 {selected.vehicle?.vehicleNo ?? "No vehicle assigned"} · {selected.assignments.length}
                 {selected.vehicle?.capacity ? ` of ${selected.vehicle.capacity}` : ""} seats
@@ -195,20 +200,12 @@ function RoutesTab({
               <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>Stop list · pickup times</div>
               {selected.stops.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 12 }}>No stops added yet.</div>}
               {selected.stops.map((stop) => (
-                <div key={stop.id} style={{ display: "flex", gap: 12 }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                    <div style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--marigold)", flex: "none" }} />
-                    <div style={{ width: 1.5, flex: 1, background: "var(--line)", minHeight: 20 }} />
-                  </div>
-                  <div style={{ paddingBottom: 16 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{stop.stopName}</div>
-                    {stop.pickupTime && (
-                      <div className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
-                        {formatIST(stop.pickupTime, { hour: "2-digit", minute: "2-digit", hour12: true }, { clock: true })}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <StopRow
+                  key={stop.id}
+                  canEdit={canEdit}
+                  stop={{ id: stop.id, stopName: stop.stopName, pickupTime: stop.pickupTime ? stop.pickupTime.toISOString().slice(11, 16) : "" }}
+                  timeLabel={stop.pickupTime ? formatIST(stop.pickupTime, { hour: "2-digit", minute: "2-digit", hour12: true }, { clock: true }) : null}
+                />
               ))}
               {canEdit && (
                 <div style={{ marginTop: 8 }}>
