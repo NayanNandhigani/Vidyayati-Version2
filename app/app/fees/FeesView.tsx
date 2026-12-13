@@ -15,6 +15,8 @@ type Adjustment = { id: string; description: string; amount: number };
 type Row = {
   id: string;
   name: string;
+  /** Set when the student has left the school (still listed because fees are unpaid). */
+  leftLabel: string | null;
   className: string;
   classId: string;
   total: number;
@@ -34,9 +36,9 @@ function toCsv(rows: Row[]): string {
     const s = String(v ?? "");
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const header = ["Student", "Class", "Total", "Paid", "Pending", "Status"];
+  const header = ["Student", "Class", "Left school", "Total", "Paid", "Pending", "Status"];
   const lines = [header.map(escape).join(",")];
-  for (const r of rows) lines.push([r.name, r.className, r.total, r.paid, r.pending, r.status].map(escape).join(","));
+  for (const r of rows) lines.push([r.name, r.className, r.leftLabel ?? "", r.total, r.paid, r.pending, r.status].map(escape).join(","));
   return lines.join("\r\n");
 }
 
@@ -184,7 +186,14 @@ export default function FeesView({
                   background: r.status === "OVERDUE" ? "var(--critical-tint)" : "transparent",
                 }}
               >
-                <div style={{ fontWeight: isSelected ? 700 : 600 }}>{r.name}</div>
+                <div style={{ fontWeight: isSelected ? 700 : 600 }}>
+                  {r.name}
+                  {r.leftLabel && (
+                    <span className="pill" title="Has left the school but still has unpaid fees" style={{ marginLeft: 6, background: "var(--paper)", color: "var(--muted)", border: "1px solid var(--line)", fontSize: 10, fontWeight: 600 }}>
+                      Left · {r.leftLabel}
+                    </span>
+                  )}
+                </div>
                 <div style={{ color: "var(--muted)" }}>{r.className}</div>
                 <div className="mono">{formatINR(r.total)}</div>
                 <div className="mono" style={{ color: r.paid > 0 ? "var(--good)" : undefined }}>
@@ -214,7 +223,8 @@ export default function FeesView({
               <div>
                 <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>Record a payment</div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                  {selected.name} · {selected.className} · {formatINR(selected.pending)} pending
+                  {selected.name} · {selected.className}
+                  {selected.leftLabel ? ` · left school (${selected.leftLabel})` : ""} · {formatINR(selected.pending)} pending
                 </div>
                 {(selected.discountAmount > 0 || selected.lateFine > 0) && (
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
