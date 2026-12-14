@@ -94,3 +94,19 @@ describe("parseOnboarding", () => {
     }
   });
 });
+
+describe("academic year end date", () => {
+  it("defaults to one year after the start when blank", () => {
+    const r = parseOnboarding(form({ academicYearEnd: "" }), TODAY);
+    expect(r.data!.academicYearEnd.toISOString().slice(0, 10)).toBe("2027-05-31");
+  });
+  it("uses the date given", () => {
+    const r = parseOnboarding(form({ academicYearEnd: "2027-04-30" }), TODAY);
+    expect(r.data!.academicYearEnd.toISOString().slice(0, 10)).toBe("2027-04-30");
+  });
+  it("rejects an end on or before the start, or too far out", () => {
+    for (const v of ["2026-06-01", "2026-05-01", "2028-06-01", "2027-13-01"]) {
+      expect(parseOnboarding(form({ academicYearEnd: v }), TODAY).error, v).toBeTruthy();
+    }
+  });
+});

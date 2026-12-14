@@ -691,3 +691,17 @@ section. Nothing uses fixed row ids, so it works on an empty database.
 validation: `lib/school-onboarding.ts`, tests in
 `tests/school-onboarding.test.ts`. The onboarding action also now checks
 the caller has Schools EDIT access (it had no check of its own before).
+
+---
+
+## 2026-12-14 — Onboarding end date; Access tab layout (Nayan)
+
+- **Onboarding, Academic information:** added "Academic year end date"
+  (date, optional). Blank keeps the old default (the day before the same
+  date next year); a given date must be after the start date and within
+  2 years of it.
+- **School page, Access management tab:** the School Admin login card
+  now shows the password under the username (`LoginCredentials` gained a
+  `stacked` option; other screens unchanged), and the Limits card (seat
+  caps, branch group) sits beside it at the top instead of at the bottom
+  of the tab. Layout only; no data or permission changes.

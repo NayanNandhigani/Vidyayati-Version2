@@ -177,6 +177,10 @@ export default function OnboardForm() {
             <input className="in" type="date" name="academicYearStart" required />
           </label>
         </div>
+        <label className="field">
+          Academic year end date <span style={{ fontWeight: 400, color: "var(--muted)" }}>(leave blank for one year after the start date)</span>
+          <input className="in" type="date" name="academicYearEnd" />
+        </label>
 
         <div className="field">
           Classes offered
