@@ -641,3 +641,10 @@ account by its fixed id, then by the name "Subscription Revenue", and
 creates it (type INCOME) if neither exists. No migration or data change is
 needed. Rule: never point code at a fixed database row id unless the code
 also creates that row; the app must work on an empty database.
+
+## 2026-12-14 — School Billing tab lists payments
+
+Super Admin > Schools > (school) > Billing & payments now shows a
+"Payments" list under "Invoices" (newest first: invoice period, reference,
+amount, method, date). Clicking a payment selects its invoice in the
+Record a payment panel. Requested by Nayan.

@@ -16,7 +16,7 @@ import SchoolDocuments from "../SchoolDocuments";
 import ModuleUsageChart from "../ModuleUsageChart";
 import ModuleAccessGrid from "./ModuleAccessGrid";
 import FeatureAccessGrid from "./FeatureAccessGrid";
-import SchoolBillingPanel, { type SchoolInvoiceRow } from "./SchoolBillingPanel";
+import SchoolBillingPanel, { type SchoolInvoiceRow, type SchoolPaymentRow } from "./SchoolBillingPanel";
 import AccessControlPanel from "./AccessControlPanel";
 import SchoolGroupField from "./SchoolGroupField";
 
@@ -225,6 +225,20 @@ async function BillingTab({ school }: { school: SchoolWithAdmin }) {
     };
   });
 
+  const payments: SchoolPaymentRow[] = invoicesRaw
+    .flatMap((inv) =>
+      inv.payments.map((p) => ({
+        id: p.id,
+        invoiceId: inv.id,
+        billingPeriod: inv.billingPeriod,
+        amount: Number(p.amount),
+        method: p.method,
+        referenceNo: p.referenceNo,
+        paidOn: p.paidOn.toISOString(),
+      })),
+    )
+    .sort((a, b) => (a.paidOn < b.paidOn ? 1 : -1));
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div className="card" style={{ padding: 22 }}>
@@ -235,7 +249,7 @@ async function BillingTab({ school }: { school: SchoolWithAdmin }) {
       </div>
       <div className="card" style={{ padding: 22 }}>
         <SectionTitle>Invoices & payments</SectionTitle>
-        <SchoolBillingPanel schoolId={school.id} invoices={invoices} />
+        <SchoolBillingPanel schoolId={school.id} invoices={invoices} payments={payments} />
       </div>
     </div>
   );
