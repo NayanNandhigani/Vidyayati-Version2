@@ -648,3 +648,46 @@ Super Admin > Schools > (school) > Billing & payments now shows a
 "Payments" list under "Invoices" (newest first: invoice period, reference,
 amount, method, date). Clicking a payment selects its invoice in the
 Record a payment panel. Requested by Nayan.
+
+---
+
+## 2026-12-14 — Super Admin "Onboard a school" form redesigned (Nayan's spec)
+
+**What Nayan asked for.** Replace the onboarding form's fields with four
+sections, removing the fields the form had before:
+
+1. **School information** — School name (required), School code
+   (auto-generated, unchanged: initials + 4 random digits, see
+   `generateSchoolCode`), School type (Government / Private /
+   International), Education board (CBSE / ICSE / State / Other; "State"
+   is stored as `State Board` so it matches School settings), Year
+   established (year picker), School email, Board affiliation number
+   (digits only).
+2. **Registered address** — Country, State (plain text), City,
+   Address line 1 and PIN code (6 digits) required; Area optional.
+3. **School management details** — Principal name and email required;
+   School Admin name and email.
+4. **Academic information** — Academic year (dropdown: running year and
+   next), start date (required), classes offered (multi-select: Nursery,
+   LKG, UKG, 1–12) and sections per class (a number per ticked class,
+   sections named A, B, C…).
+
+**Removed from the onboarding form** (still editable on the school's
+page): Registration number, Mandal, District, Contact person.
+
+**Open choice, made by default (Nayan can change it):** a school still
+needs a School Admin login to be usable, so School Admin name is required
+and an Admin username field stays; the admin email is saved on that login
+(`users.email`).
+
+**What onboarding now creates**, in one transaction: the school, its
+School Admin login, its first academic year (set as current; ends the day
+before the same date next year), and one class per ticked class and
+section. Nothing uses fixed row ids, so it works on an empty database.
+
+**Schema.** Additive, nullable columns on `schools`: `school_type`,
+`year_established`, `area`, `principal_name`, `principal_email`
+(migration `20261214000000_school_onboarding_fields`). Parsing and
+validation: `lib/school-onboarding.ts`, tests in
+`tests/school-onboarding.test.ts`. The onboarding action also now checks
+the caller has Schools EDIT access (it had no check of its own before).

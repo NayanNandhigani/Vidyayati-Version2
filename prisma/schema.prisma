@@ -125,6 +125,13 @@ model School {
   udiseCode             String?  @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education)
   affiliationBoard      String?  @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula
   affiliationNumber     String?  @map("affiliation_number")
+  // Onboarding form fields (Nayan's spec, 2026-12-14) — all nullable so
+  // schools created before the new form keep working.
+  schoolType            String?  @map("school_type") // "Government" | "Private" | "International" (lib/school-onboarding.ts)
+  yearEstablished       Int?     @map("year_established")
+  area                  String?  // locality within the city, part of the registered address
+  principalName         String?  @map("principal_name")
+  principalEmail        String?  @map("principal_email")
 
   contactPerson        SchoolContact?
   users                User[]

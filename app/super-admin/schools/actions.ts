@@ -11,6 +11,7 @@ import { readAddress, readContactAddress } from "@/lib/address";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags";
 import { initialPasswordFields } from "@/lib/initial-password";
 import { resetPasswordToDefault } from "@/lib/account-reset";
+import { parseOnboarding } from "@/lib/school-onboarding";
 
 const AADHAR_PATTERN = /^\d{12}$/;
 
@@ -49,86 +50,64 @@ export async function generateSchoolCode(name: string): Promise<string> {
   throw new Error("Could not generate a unique school code.");
 }
 
+// Onboarding form (Nayan's spec, 2026-12-14; fields and parsing in
+// lib/school-onboarding.ts). Creates the school, its School Admin login,
+// its first academic year (set as current) and the classes it offers, all
+// in one transaction so a failure leaves nothing half-created.
 export async function onboardSchool(_prevState: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
-  const name = formData.get("name");
-  const city = formData.get("city");
-  const registrationNumber = formData.get("registrationNumber");
-  const adminName = formData.get("adminName");
-  const adminUsername = formData.get("adminUsername");
+  await requirePlatformModuleAccess("Schools", "EDIT");
 
-  if (
-    typeof name !== "string" || !name.trim() ||
-    typeof adminName !== "string" || !adminName.trim() ||
-    typeof adminUsername !== "string" || !adminUsername.trim()
-  ) {
-    return { error: "School name, admin name, and admin username are required." };
+  const parsed = parseOnboarding(formData);
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const d = parsed.data;
+
+  const existing = await db.user.findUnique({ where: { username: d.adminUsername } });
+  if (existing) return { error: "A user with this username already exists." };
+  if (d.adminEmail) {
+    const emailOwner = await db.user.findUnique({ where: { email: d.adminEmail } });
+    if (emailOwner) return { error: "Another login already uses this School Admin email." };
   }
 
-  const username = adminUsername.trim().toLowerCase();
-  const existing = await db.user.findUnique({ where: { username } });
-  if (existing) return { error: "A user with this username already exists." };
-
-  const aadhar = validateAadhar(formData);
-  if (aadhar === "INVALID") return { error: "Aadhar number must be exactly 12 digits." };
-
-  const address = readAddress(formData);
-  const contactName = formData.get("contactName");
-  const contactPhone = formData.get("contactPhone");
-  const hasContact = typeof contactName === "string" && contactName.trim() && typeof contactPhone === "string" && contactPhone.trim();
-  const sameAsSchoolAddress = formData.get("sameAsSchoolAddress") === "on";
-  const contactAddress = sameAsSchoolAddress ? address : readContactAddress(formData);
-
   const initialPassword = await initialPasswordFields();
-  const code = await generateSchoolCode(name.trim());
+  const code = await generateSchoolCode(d.name);
 
-  let school;
-  try {
-    school = await db.school.create({
+  const school = await db.$transaction(async (tx) => {
+    const created = await tx.school.create({
       data: {
         code,
-        name: name.trim(),
-        city: typeof city === "string" && city ? city : null,
-        state: address.state,
+        name: d.name,
         status: "TRIAL",
-        registrationNumber: typeof registrationNumber === "string" && registrationNumber.trim() ? registrationNumber.trim() : null,
-        addressLine: address.addressLine,
-        mandal: address.mandal,
-        district: address.district,
-        country: address.country,
-        postalCode: address.postalCode,
+        schoolType: d.schoolType,
+        affiliationBoard: d.affiliationBoard,
+        yearEstablished: d.yearEstablished,
+        email: d.email,
+        affiliationNumber: d.affiliationNumber,
+        country: d.country,
+        state: d.state,
+        city: d.city,
+        area: d.area,
+        addressLine: d.addressLine,
+        postalCode: d.postalCode,
+        principalName: d.principalName,
+        principalEmail: d.principalEmail,
         users: {
           create: {
-            name: adminName.trim(),
-            username,
+            name: d.adminName,
+            username: d.adminUsername,
+            email: d.adminEmail,
             ...initialPassword,
             role: "SCHOOL_ADMIN",
           },
         },
-        contactPerson: hasContact
-          ? {
-              create: {
-                name: (contactName as string).trim(),
-                phone: (contactPhone as string).trim(),
-                alternatePhone: typeof formData.get("contactAlternatePhone") === "string" && (formData.get("contactAlternatePhone") as string).trim() ? (formData.get("contactAlternatePhone") as string).trim() : null,
-                email: typeof formData.get("contactEmail") === "string" && (formData.get("contactEmail") as string).trim() ? (formData.get("contactEmail") as string).trim() : null,
-                addressLine: contactAddress.addressLine,
-                mandal: contactAddress.mandal,
-                district: contactAddress.district,
-                state: contactAddress.state,
-                country: contactAddress.country,
-                postalCode: contactAddress.postalCode,
-                aadharNumber: aadhar,
-              },
-            }
-          : undefined,
       },
     });
-  } catch (e) {
-    if (e && typeof e === "object" && "code" in e && e.code === "P2002") {
-      return { error: "That registration number is already in use by another school." };
-    }
-    throw e;
-  }
+    const year = await tx.academicYear.create({
+      data: { schoolId: created.id, label: d.academicYearLabel, startDate: d.academicYearStart, endDate: d.academicYearEnd, isCurrent: true },
+    });
+    const classRows = d.classes.flatMap((c) => c.sections.map((section) => ({ schoolId: created.id, yearId: year.id, grade: c.grade, section })));
+    if (classRows.length > 0) await tx.class.createMany({ data: classRows });
+    return created;
+  });
 
   revalidatePath("/super-admin/schools");
   redirect(`/super-admin/schools/${school.id}?tab=access`);
