@@ -691,3 +691,19 @@ section. Nothing uses fixed row ids, so it works on an empty database.
 validation: `lib/school-onboarding.ts`, tests in
 `tests/school-onboarding.test.ts`. The onboarding action also now checks
 the caller has Schools EDIT access (it had no check of its own before).
+
+## 2026-12-14 — Downloadable subscription invoice PDF
+
+Nayan chose one PDF per invoice that also shows payments (not a separate
+receipt per payment). Route: `GET /api/subscriptions/invoices/[id]/pdf`
+(Super Admin, or platform staff with VIEW on Subscriptions & Billing).
+Layout in lib/subscription-invoice-pdf.tsx: seller block, billed-to school
+(address/email/phone from the school record), invoice no., dates, line
+item, total / paid / balance, payments table. Status reads UNPAID, PARTLY
+PAID, or PAID (title becomes "INVOICE / RECEIPT"). Amounts print as "Rs."
+because the PDF font has no rupee glyph. Invoice no. =
+`INV-<school code>-<last 6 of id>` (lib/subscription-invoice-number.ts; no
+sequence column exists). Seller details live in
+lib/platform-billing-details.ts: only the name "Vidya Yati" is set; address,
+email, phone, GSTIN wait for Nayan. Download links: after "Create invoice",
+and in the Record a payment panel (Subscriptions page and school Billing tab).

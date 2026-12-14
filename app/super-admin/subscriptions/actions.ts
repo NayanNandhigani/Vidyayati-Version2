@@ -86,7 +86,7 @@ export async function recordSubscriptionPayment(_prevState: PaymentFormState, fo
   return { success: true };
 }
 
-export type InvoiceFormState = { error?: string };
+export type InvoiceFormState = { error?: string; createdInvoiceId?: string };
 
 export async function createInvoice(_prevState: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
   const schoolId = formData.get("schoolId");
@@ -99,7 +99,7 @@ export async function createInvoice(_prevState: InvoiceFormState, formData: Form
     return { error: "All fields are required." };
   }
 
-  await db.subscriptionInvoice.create({
+  const created = await db.subscriptionInvoice.create({
     data: {
       schoolId,
       planId: typeof planId === "string" && planId ? planId : null,
@@ -112,5 +112,6 @@ export async function createInvoice(_prevState: InvoiceFormState, formData: Form
 
   revalidatePath("/super-admin/subscriptions");
   revalidatePath("/super-admin/plans");
-  return {};
+  revalidatePath(`/super-admin/schools/${schoolId}`);
+  return { createdInvoiceId: created.id };
 }

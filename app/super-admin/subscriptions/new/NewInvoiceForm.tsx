@@ -58,6 +58,14 @@ export default function NewInvoiceForm({ schools, plans, defaultSchoolId }: { sc
         Due date
         <input className="in mono" type="date" name="dueDate" required />
       </label>
+      {state.createdInvoiceId && !pending && (
+        <div style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--good)", background: "var(--good-tint)", borderRadius: 8, padding: "8px 11px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          Invoice created ✓
+          <a href={`/api/subscriptions/invoices/${state.createdInvoiceId}/pdf`} style={{ color: "var(--marigold-deep)", textDecoration: "none" }}>
+            Download PDF ↓
+          </a>
+        </div>
+      )}
       {state.error && (
         <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--critical)", background: "var(--critical-tint)", border: "1px solid var(--critical-border)", borderRadius: 8, padding: "8px 11px" }}>
           {state.error}
