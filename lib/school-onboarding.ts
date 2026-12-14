@@ -151,10 +151,11 @@ export function parseOnboarding(formData: FormData, today: Date = new Date()): {
   if (!start || Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== startRaw) return { error: "Academic year start date isn't a valid date." };
   if (start.getUTCFullYear() !== chosenYear.startYear) return { error: `The start date must be in ${chosenYear.startYear} for academic year ${chosenYear.label}.` };
 
-  // End date is optional; blank means the day before the same date next year.
-  let end = academicYearEnd(start);
+  // End date is required (Nayan 2026-12-14).
   const endRaw = get("academicYearEnd");
-  if (endRaw) {
+  if (!endRaw) return { error: "Academic year end date is required." };
+  let end: Date;
+  {
     const em = /^(\d{4})-(\d{2})-(\d{2})$/.exec(endRaw);
     const parsedEnd = em ? new Date(Date.UTC(Number(em[1]), Number(em[2]) - 1, Number(em[3]))) : null;
     if (!parsedEnd || Number.isNaN(parsedEnd.getTime()) || parsedEnd.toISOString().slice(0, 10) !== endRaw) return { error: "Academic year end date isn't a valid date." };

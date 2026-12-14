@@ -705,3 +705,5 @@ the caller has Schools EDIT access (it had no check of its own before).
   `stacked` option; other screens unchanged), and the Limits card (seat
   caps, branch group) sits beside it at the top instead of at the bottom
   of the tab. Layout only; no data or permission changes.
+- Follow-up (same day, Nayan): Academic year end date is **required**;
+  no default end date any more.
