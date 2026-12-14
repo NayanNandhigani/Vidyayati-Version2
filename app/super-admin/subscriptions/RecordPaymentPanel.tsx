@@ -32,6 +32,12 @@ export default function RecordPaymentPanel({ invoice }: { invoice: Invoice }) {
         <Row label="Billing period" value={invoice.billingPeriod} />
         <Row label="Amount due" value={formatINR(remaining)} bold />
         <Row label="Due date" value={formatIST(invoice.dueDate, { day: "2-digit", month: "short", year: "numeric" })} />
+        <a
+          href={`/api/subscriptions/invoices/${invoice.id}/pdf`}
+          style={{ display: "inline-block", marginTop: 8, fontSize: 12, fontWeight: 600, color: "var(--marigold-deep)", textDecoration: "none" }}
+        >
+          Download invoice PDF ↓
+        </a>
       </div>
 
       <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 11, overflowY: "auto", flex: 1, minHeight: 0 }}>
