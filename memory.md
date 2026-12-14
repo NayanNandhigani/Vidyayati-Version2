@@ -624,3 +624,20 @@ browser's old session cookie. It now looks up the role of the account that
 just signed in (`lib/home-for-role.ts`, same SUPER_ADMIN / PLATFORM_STAFF
 split as middleware.ts) and returns it to `LoginForm`, which does a full
 page load so the portal renders with the new session cookie only.
+
+## 2026-12-14 — "Record payment" crashed on a wiped database
+
+Bug: Super Admin > Schools > (school) > Billing & payments > Record payment
+showed "Something went wrong". Vercel logs: Prisma P2003, foreign key
+`ledger_entries_ledger_account_id_fkey`. `recordSubscriptionPayment` books
+every payment into the platform ledger against the hard-coded ledger
+account id `la-subscription-revenue`, a row that only ever came from old
+seed data. After both databases were wiped on 2026-12-13 that row was
+gone, so every payment failed (and the whole transaction rolled back, so
+nothing was half-saved).
+
+Fix (app/super-admin/subscriptions/actions.ts): the action now finds the
+account by its fixed id, then by the name "Subscription Revenue", and
+creates it (type INCOME) if neither exists. No migration or data change is
+needed. Rule: never point code at a fixed database row id unless the code
+also creates that row; the app must work on an empty database.
