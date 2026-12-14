@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
+import { requirePlatformModuleAccess } from "@/lib/permissions";
 import NewInvoiceForm from "./NewInvoiceForm";
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ school?: string }> }) {
+  await requirePlatformModuleAccess("Subscriptions & Billing", "EDIT");
   const params = await searchParams;
   const [schools, plans] = await Promise.all([
     db.school.findMany({ orderBy: { name: "asc" } }),

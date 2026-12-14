@@ -6,13 +6,14 @@ import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { hasFeature } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
-import { getStaffLeaveSummary } from "../hr-depth-actions";
+import { getStaffLeaveSummary } from "../hr-depth-queries";
 import StaffDetailTabs from "../StaffDetailTabs";
 import StaffActionsPanel from "../StaffActionsPanel";
 import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
 import { setStaffPhoto } from "../../settings/id-card-actions";
 import { passwordStatus } from "@/lib/initial-password-value";
+import { readPasswordFlash } from "@/lib/password-flash";
 
 export default async function StaffProfilePage({ params }: { params: Promise<{ id: string }> }) {
   await requireModuleAccess("Employees", "VIEW");
@@ -86,6 +87,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
           userStatus={selected.user.status}
           username={selected.user.username}
           passwordStatus={passwordStatus(selected.user)}
+          flashPassword={await readPasswordFlash(selected.user.username)}
         />
       )}
 

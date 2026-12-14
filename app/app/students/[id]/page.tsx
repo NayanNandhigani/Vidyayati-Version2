@@ -10,7 +10,7 @@ import { getSchoolFeatures } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
 import { todayISTDate, todayIST, formatDateIST, dateOnlyString } from "@/lib/ist";
 import { maskAadhaar } from "@/lib/indian";
-import { getSiblings } from "../depth-actions";
+import { getSiblings } from "../depth-queries";
 import ProfileTabs from "./ProfileTabs";
 import StudentActionsPanel from "./StudentActionsPanel";
 import Avatar from "@/components/Avatar";

@@ -88,6 +88,7 @@ export async function actOnTransactionApproval(transactionId: string, approve: b
 
 /** Income & Expenditure statement — grouped by account head (falling back to the free-text category) for a date range. */
 export async function getIncomeExpenditureReport(fromDate: string, toDate: string) {
+  await requireModuleAccess("Accounts", "VIEW");
   const sdb = await getScopedDb();
   const transactions = await sdb.accountsTransaction.findMany({
     where: { date: { gte: new Date(fromDate), lte: new Date(toDate) }, approvalStatus: { not: "PENDING" } },

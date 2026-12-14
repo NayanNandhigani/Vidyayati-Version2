@@ -4,7 +4,7 @@ import { requireModuleAccess, getPermittedClassIds } from "@/lib/permissions";
 import { formatDate, studentName } from "@/lib/format";
 import { subjectStyleFor } from "@/lib/academic";
 import { hasFeature } from "@/lib/feature-flags";
-import { getTeacherWorkload } from "./depth-actions";
+import { getTeacherWorkload } from "./depth-queries";
 import TimetableFilter from "./TimetableFilter";
 import TimetableGrid from "./TimetableGrid";
 import RoomsPanel from "./RoomsPanel";

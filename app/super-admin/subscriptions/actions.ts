@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { requirePlatformModuleAccess } from "@/lib/permissions";
 
 export type PaymentFormState = { error?: string; success?: boolean };
 
@@ -25,6 +26,7 @@ async function getSubscriptionRevenueAccount(tx: Tx) {
 }
 
 export async function recordSubscriptionPayment(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
+  await requirePlatformModuleAccess("Subscriptions & Billing", "EDIT");
   const invoiceId = formData.get("invoiceId");
   const amountRaw = formData.get("amount");
   const method = formData.get("method");
@@ -89,6 +91,7 @@ export async function recordSubscriptionPayment(_prevState: PaymentFormState, fo
 export type InvoiceFormState = { error?: string };
 
 export async function createInvoice(_prevState: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  await requirePlatformModuleAccess("Subscriptions & Billing", "EDIT");
   const schoolId = formData.get("schoolId");
   const planId = formData.get("planId");
   const amountRaw = formData.get("amount");

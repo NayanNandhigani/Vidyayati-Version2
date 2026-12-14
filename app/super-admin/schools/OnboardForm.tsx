@@ -62,7 +62,7 @@ export default function OnboardForm() {
           Admin username
           <input className="in" type="text" name="adminUsername" required placeholder="e.g. anil.kumar" />
         </label>
-        <div style={{ fontSize: 12, color: "var(--muted)" }}>Default password: <span className="mono">12345</span> — the admin can change it after logging in.</div>
+        <div style={{ fontSize: 12, color: "var(--muted)" }}>A random temporary password is shown once on the next screen. The admin must choose their own when they first sign in.</div>
 
         {state.error && (
           <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--critical)", background: "var(--critical-tint)", border: "1px solid var(--critical-border)", borderRadius: 8, padding: "8px 11px" }}>

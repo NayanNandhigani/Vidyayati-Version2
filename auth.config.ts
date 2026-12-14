@@ -6,7 +6,10 @@ import type { NextAuthConfig } from "next-auth";
 // providers; auth.ts adds the Credentials provider for use in route
 // handlers and server components, which run in the Node.js runtime.
 export const authConfig: NextAuthConfig = {
-  session: { strategy: "jwt" },
+  // 7 days without any visit signs a user out (was the 30-day default).
+  // Each visit extends it, so people who use the app daily aren't affected.
+  // Security review 2026-12, finding 6.
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
   pages: { signIn: "/signin" },
   trustHost: true,
   providers: [],

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requirePlatformModuleAccess } from "@/lib/permissions";
 import { hasFeature } from "@/lib/feature-flags";
 import { passwordStatus } from "@/lib/initial-password-value";
+import { readPasswordFlash } from "@/lib/password-flash";
 import SchoolEditForm from "../SchoolEditForm";
 import SchoolAddressForm from "../SchoolAddressForm";
 import SchoolContactForm from "../SchoolContactForm";
@@ -176,7 +177,7 @@ async function AccessTab({ school }: { school: SchoolWithAdmin }) {
         <AccessControlPanel
           schoolId={school.id}
           loginBlocked={school.loginBlocked}
-          admin={admin ? { id: admin.id, name: admin.name, username: admin.username, passwordStatus: passwordStatus(admin) } : null}
+          admin={admin ? { id: admin.id, name: admin.name, username: admin.username, passwordStatus: passwordStatus(admin), flashPassword: await readPasswordFlash(admin.username) } : null}
         />
       </div>
 

@@ -13,7 +13,7 @@ import { MaintenancePanel, type MaintenanceTarget, type MaintenanceLogRow } from
 import LaundryPanel, { type LaundryStudentOption, type LaundryTicketRow } from "./LaundryPanel";
 import HostelAttendanceRoster from "./HostelAttendanceRoster";
 import { HostelAttendanceReports } from "./HostelAttendanceReports";
-import { getHostelAttendanceSummary } from "./attendance-actions";
+import { getHostelAttendanceSummary } from "./attendance-queries";
 import { removeAllocation } from "./actions";
 import type { HostelAttendanceSession } from "@prisma/client";
 

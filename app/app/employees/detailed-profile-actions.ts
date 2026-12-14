@@ -10,6 +10,7 @@ import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { requireFeature } from "@/lib/feature-flags";
 import { initialPasswordFields } from "@/lib/initial-password";
+import { setPasswordFlash } from "@/lib/password-flash";
 import { validateOptionalPhone, validateDob, normalizeIndianMobile } from "@/lib/validation";
 import type { StaffFormState } from "./actions";
 
@@ -66,7 +67,7 @@ export async function createStaffDetailed(_prevState: StaffFormState, formData: 
       username: normalizedUsername,
       phone: phoneOrNull(str(formData, "mobilePrimary")),
       role: "STAFF",
-      ...initialPassword,
+      ...initialPassword.data,
     }),
   });
 
@@ -112,6 +113,7 @@ export async function createStaffDetailed(_prevState: StaffFormState, formData: 
     }),
   });
 
+  await setPasswordFlash(normalizedUsername, initialPassword.password);
   revalidatePath("/app/employees");
   redirect(`/app/employees/${staff.id}`);
 }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
 import { requireFeature } from "@/lib/feature-flags";
-import { grantClassAttendanceAccess, revokeClassAttendanceAccess } from "./actions";
+import { grantClassAttendanceAccess, revokeClassAttendanceAccess } from "@/lib/class-attendance-access";
 import { enrollStudent } from "@/lib/domain/enrollment";
 
 async function requireAdmin() {

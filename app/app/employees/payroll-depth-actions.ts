@@ -75,7 +75,7 @@ export async function runStructuredPayroll(staffId: string, month: string) {
   // LOP only applies once Batch 11's staff-leave feature is on — a school
   // without it simply gets lop = 0, identical to before that feature existed.
   const leaveEnabled = await requireFeature(sid, "employees.leave").then(() => true).catch(() => false);
-  const lopDays = leaveEnabled ? await (await import("./hr-depth-actions")).getLopDaysForMonth(staffId, month) : 0;
+  const lopDays = leaveEnabled ? await (await import("./hr-depth-queries")).getLopDaysForMonth(staffId, month) : 0;
   const lop = lopDays > 0 ? (gross / 30) * lopDays : 0;
 
   const net = Math.max(0, gross - pf - esi - tds - pt - lop);

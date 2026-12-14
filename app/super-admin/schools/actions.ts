@@ -11,6 +11,8 @@ import { readAddress, readContactAddress } from "@/lib/address";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags";
 import { initialPasswordFields } from "@/lib/initial-password";
 import { resetPasswordToDefault } from "@/lib/account-reset";
+import { generateSchoolCode } from "@/lib/school-code";
+import { setPasswordFlash } from "@/lib/password-flash";
 
 const AADHAR_PATTERN = /^\d{12}$/;
 
@@ -29,27 +31,10 @@ export type ManageFormState = { error?: string; success?: boolean };
 
 const VALID_STATUSES: SchoolStatus[] = ["TRIAL", "ACTIVE", "EXPIRING", "OVERDUE", "CANCELLED"];
 
-export async function generateSchoolCode(name: string): Promise<string> {
-  const initials =
-    name
-      .replace(/[^a-zA-Z ]/g, "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 4) || "SCH";
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const suffix = Math.floor(1000 + Math.random() * 9000);
-    const code = `${initials}${suffix}`;
-    const existing = await db.school.findUnique({ where: { code } });
-    if (!existing) return code;
-  }
-  throw new Error("Could not generate a unique school code.");
-}
-
 export async function onboardSchool(_prevState: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
+  // Server actions can be called directly by anyone who knows the action id,
+  // so the check has to live here, not only on the page (security review #1).
+  await requirePlatformModuleAccess("Schools", "EDIT");
   const name = formData.get("name");
   const city = formData.get("city");
   const registrationNumber = formData.get("registrationNumber");
@@ -100,7 +85,7 @@ export async function onboardSchool(_prevState: SchoolFormState, formData: FormD
           create: {
             name: adminName.trim(),
             username,
-            ...initialPassword,
+            ...initialPassword.data,
             role: "SCHOOL_ADMIN",
           },
         },
@@ -130,6 +115,7 @@ export async function onboardSchool(_prevState: SchoolFormState, formData: FormD
     throw e;
   }
 
+  await setPasswordFlash(username, initialPassword.password);
   revalidatePath("/super-admin/schools");
   redirect(`/super-admin/schools/${school.id}?tab=access`);
 }
@@ -279,29 +265,15 @@ export async function updateSchoolAdminAccount(_prevState: ManageFormState, form
   return { success: true };
 }
 
-/** Puts a school's admin login back on the initial password (Super Admin only). */
-export async function resetSchoolAdminToInitial(schoolId: string, userId: string): Promise<{ error?: string }> {
+/** Gives a school's admin login a new temporary password, returned to show once (Super Admin only). */
+export async function resetSchoolAdminToInitial(schoolId: string, userId: string): Promise<{ error?: string; password?: string }> {
   const session = await auth();
   if (session?.user.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can reset passwords." };
   const user = await db.user.findFirst({ where: { id: userId, schoolId, role: "SCHOOL_ADMIN" }, select: { id: true } });
   if (!user) return { error: "That School Admin account wasn't found." };
-  await resetPasswordToDefault(user.id);
+  const password = await resetPasswordToDefault(user.id);
   revalidatePath(`/super-admin/schools/${schoolId}`);
-  return {};
-}
-
-export async function resetSchoolAdminPassword(_prevState: ManageFormState, formData: FormData): Promise<ManageFormState> {
-  const session = await auth();
-  if (session?.user.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can reset passwords." };
-
-  const userId = formData.get("userId");
-  const schoolId = formData.get("schoolId");
-  if (typeof userId !== "string" || !userId || typeof schoolId !== "string" || !schoolId) return { error: "Missing account." };
-
-  await resetPasswordToDefault(userId);
-
-  revalidatePath(`/super-admin/schools/${schoolId}`);
-  return { success: true };
+  return { password };
 }
 
 export async function updateSchoolAddress(_prevState: ManageFormState, formData: FormData): Promise<ManageFormState> {

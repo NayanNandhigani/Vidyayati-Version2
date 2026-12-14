@@ -5,7 +5,7 @@ import { studentName } from "@/lib/format";
 import { hasFeature } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
 import { parseDateOnly, todayIST } from "@/lib/ist";
-import { getAttendanceFlags } from "./depth-actions";
+import { getAttendanceFlags } from "./depth-queries";
 import AttendanceFilters from "./AttendanceFilters";
 import AttendanceRoster from "./AttendanceRoster";
 import StaffAttendanceRoster from "./StaffAttendanceRoster";

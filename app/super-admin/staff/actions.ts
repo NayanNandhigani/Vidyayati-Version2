@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { PLATFORM_MODULES } from "@/lib/platform-modules";
 import { initialPasswordFields, resetToInitialPassword } from "@/lib/initial-password";
+import { setPasswordFlash } from "@/lib/password-flash";
 
 export type StaffFormState = { error?: string };
 export type FormState = { error?: string; success?: boolean };
@@ -45,7 +46,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
       username: normalizedUsername,
       phone: typeof phone === "string" && phone ? phone : null,
       role: "PLATFORM_STAFF",
-      ...initialPassword,
+      ...initialPassword.data,
       platformStaffProfile: {
         create: {
           title: typeof title === "string" && title ? title : null,
@@ -57,6 +58,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
     },
   });
 
+  await setPasswordFlash(normalizedUsername, initialPassword.password);
   revalidatePath("/super-admin/staff");
   redirect(`/super-admin/staff?staff=${user.id}`);
 }
@@ -93,13 +95,13 @@ export async function togglePlatformStaffStatus(userId: string): Promise<FormSta
   return { success: true };
 }
 
-/** Puts a platform staff login back on the initial password (Super Admin only; not for Super Admin accounts). */
-export async function resetPlatformStaffPassword(userId: string): Promise<{ error?: string }> {
+/** Gives a platform staff login a new temporary password, returned to show once (Super Admin only; not for Super Admin accounts). */
+export async function resetPlatformStaffPassword(userId: string): Promise<{ error?: string; password?: string }> {
   const session = await auth();
   if (session?.user.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can reset passwords." };
   const user = await db.user.findFirst({ where: { id: userId, schoolId: null, role: "PLATFORM_STAFF" }, select: { id: true } });
   if (!user) return { error: "That platform staff account wasn't found." };
-  await resetToInitialPassword(user.id);
+  const password = await resetToInitialPassword(user.id);
   revalidatePath("/super-admin/staff");
-  return {};
+  return { password };
 }

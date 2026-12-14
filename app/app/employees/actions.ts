@@ -10,6 +10,7 @@ import { requireModuleAccess } from "@/lib/permissions";
 import { auth } from "@/auth";
 import { initialPasswordFields } from "@/lib/initial-password";
 import { resetPasswordToDefault } from "@/lib/account-reset";
+import { setPasswordFlash } from "@/lib/password-flash";
 import { validatePhone, validateOptionalPhone, normalizeIndianMobile, parseMoney } from "@/lib/validation";
 import { runAction, UserError } from "@/lib/action-result";
 import { formatINR } from "@/lib/format";
@@ -57,7 +58,7 @@ export async function createStaff(_prevState: StaffFormState, formData: FormData
       username: normalizedUsername,
       phone: typeof phone === "string" && phone ? normalizeIndianMobile(phone) : null,
       role: "STAFF",
-      ...initialPassword,
+      ...initialPassword.data,
     }),
   });
 
@@ -71,6 +72,7 @@ export async function createStaff(_prevState: StaffFormState, formData: FormData
     }),
   });
 
+  await setPasswordFlash(normalizedUsername, initialPassword.password);
   revalidatePath("/app/employees");
   redirect(`/app/employees/${staff.id}`);
 }
@@ -280,8 +282,9 @@ export async function resetStaffPassword(staffId: string) {
   if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can reset a staff member's password.");
   const sdb = await getScopedDb();
   const staff = await sdb.staffProfile.findUniqueOrThrow({ where: { id: staffId }, select: { userId: true } });
-  await resetPasswordToDefault(staff.userId);
+  const password = await resetPasswordToDefault(staff.userId);
   revalidatePath(`/app/employees/${staffId}`);
+  return { password };
 }
 
 /** Soft delete — StaffProfile.deletedAt, distinct from deactivation: hides the staffer from Employees listings entirely rather than just blocking their login, but keeps every history table (payroll, attendance, permissions) intact. Also deactivates the login, since a deleted staffer shouldn't still be able to sign in. */
