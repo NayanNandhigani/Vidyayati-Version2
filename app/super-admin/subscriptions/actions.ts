@@ -5,6 +5,25 @@ import { db } from "@/lib/db";
 
 export type PaymentFormState = { error?: string; success?: boolean };
 
+// The ledger account that subscription payments are booked against. It used
+// to exist only as a row created by old seed data, so on a fresh or wiped
+// database every "Record payment" failed with a foreign key error. Now it is
+// found by its fixed id, then by name, and created if neither exists.
+const SUBSCRIPTION_REVENUE_ACCOUNT_ID = "la-subscription-revenue";
+const SUBSCRIPTION_REVENUE_ACCOUNT_NAME = "Subscription Revenue";
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+async function getSubscriptionRevenueAccount(tx: Tx) {
+  const byId = await tx.ledgerAccount.findUnique({ where: { id: SUBSCRIPTION_REVENUE_ACCOUNT_ID } });
+  if (byId) return byId;
+  return tx.ledgerAccount.upsert({
+    where: { name: SUBSCRIPTION_REVENUE_ACCOUNT_NAME },
+    update: {},
+    create: { id: SUBSCRIPTION_REVENUE_ACCOUNT_ID, name: SUBSCRIPTION_REVENUE_ACCOUNT_NAME, type: "INCOME" },
+  });
+}
+
 export async function recordSubscriptionPayment(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
   const invoiceId = formData.get("invoiceId");
   const amountRaw = formData.get("amount");
@@ -44,10 +63,11 @@ export async function recordSubscriptionPayment(_prevState: PaymentFormState, fo
     // Mirrors into the platform ledger so subscription income shows up in
     // Accounts without the Super Admin having to enter it twice — same
     // pattern as AccountsTransaction.source: AUTO_FEES at the school level.
+    const revenueAccount = await getSubscriptionRevenueAccount(tx);
     await tx.ledgerEntry.create({
       data: {
         entryType: "INCOME",
-        ledgerAccountId: "la-subscription-revenue",
+        ledgerAccountId: revenueAccount.id,
         amount,
         date: paidOn,
         description: `Subscription payment — ${invoice.school.name} (${invoice.billingPeriod})`,
