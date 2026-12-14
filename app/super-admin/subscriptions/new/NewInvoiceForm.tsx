@@ -60,9 +60,12 @@ export default function NewInvoiceForm({ schools, plans, defaultSchoolId }: { sc
       </label>
       {state.createdInvoiceId && !pending && (
         <div style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--good)", background: "var(--good-tint)", borderRadius: 8, padding: "8px 11px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          Invoice created ✓
+          <span style={{ flex: 1 }}>Invoice created ✓</span>
           <a href={`/api/subscriptions/invoices/${state.createdInvoiceId}/pdf`} style={{ color: "var(--marigold-deep)", textDecoration: "none" }}>
             Download PDF ↓
+          </a>
+          <a href={`/api/subscriptions/invoices/${state.createdInvoiceId}/pdf?view=1`} target="_blank" rel="noopener" style={{ color: "var(--marigold-deep)", textDecoration: "none" }}>
+            Print 🖨
           </a>
         </div>
       )}

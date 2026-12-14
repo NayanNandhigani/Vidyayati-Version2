@@ -38,6 +38,14 @@ export default function RecordPaymentPanel({ invoice }: { invoice: Invoice }) {
         >
           Download invoice PDF ↓
         </a>
+        <a
+          href={`/api/subscriptions/invoices/${invoice.id}/pdf?view=1`}
+          target="_blank"
+          rel="noopener"
+          style={{ display: "inline-block", marginTop: 8, marginLeft: 14, fontSize: 12, fontWeight: 600, color: "var(--marigold-deep)", textDecoration: "none" }}
+        >
+          Print 🖨
+        </a>
       </div>
 
       <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 11, overflowY: "auto", flex: 1, minHeight: 0 }}>

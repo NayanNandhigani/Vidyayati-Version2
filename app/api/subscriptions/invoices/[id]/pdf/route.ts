@@ -8,7 +8,7 @@ import { subscriptionInvoiceNumber } from "@/lib/subscription-invoice-number";
 // Downloadable PDF for one subscription invoice. Shows payments recorded so
 // far and the balance, and reads "INVOICE / RECEIPT" once fully paid.
 // Super Admin, or platform staff with at least VIEW on Subscriptions & Billing.
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requirePlatformModuleAccess("Subscriptions & Billing", "VIEW");
   } catch {
@@ -48,7 +48,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${invoiceNumber}.pdf"`,
+      // ?view=1 opens the PDF in the browser tab (for printing) instead of downloading it.
+      "Content-Disposition": `${new URL(req.url).searchParams.get("view") === "1" ? "inline" : "attachment"}; filename="${invoiceNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

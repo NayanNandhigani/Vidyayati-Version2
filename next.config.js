@@ -1,6 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // pdfkit (used by @react-pdf/renderer) loads its built-in fonts through a
+  // package "imports" alias (#standard-fonts/Helvetica), which Vercel's file
+  // tracing can't follow. Without this every PDF route failed on Vercel with
+  // "Cannot find module .../pdfkit/js/standard-fonts/Helvetica.cjs".
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./node_modules/pdfkit/js/standard-fonts/**/*"],
+  },
   async redirects() {
     // /login was the route's name before it was renamed to /signin —
     // keep old bookmarks/links working.
