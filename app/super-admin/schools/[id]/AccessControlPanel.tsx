@@ -88,7 +88,7 @@ export default function AccessControlPanel({
               </span>
             </div>
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-              <LoginCredentials title="School Admin login" username={admin.username} status={admin.passwordStatus} onReset={() => resetSchoolAdminToInitial(schoolId, admin.id)} />
+              <LoginCredentials title="School Admin login" stacked username={admin.username} status={admin.passwordStatus} onReset={() => resetSchoolAdminToInitial(schoolId, admin.id)} />
             </div>
           </div>
         ) : (

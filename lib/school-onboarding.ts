@@ -151,6 +151,20 @@ export function parseOnboarding(formData: FormData, today: Date = new Date()): {
   if (!start || Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== startRaw) return { error: "Academic year start date isn't a valid date." };
   if (start.getUTCFullYear() !== chosenYear.startYear) return { error: `The start date must be in ${chosenYear.startYear} for academic year ${chosenYear.label}.` };
 
+  // End date is required (Nayan 2026-12-14).
+  const endRaw = get("academicYearEnd");
+  if (!endRaw) return { error: "Academic year end date is required." };
+  let end: Date;
+  {
+    const em = /^(\d{4})-(\d{2})-(\d{2})$/.exec(endRaw);
+    const parsedEnd = em ? new Date(Date.UTC(Number(em[1]), Number(em[2]) - 1, Number(em[3]))) : null;
+    if (!parsedEnd || Number.isNaN(parsedEnd.getTime()) || parsedEnd.toISOString().slice(0, 10) !== endRaw) return { error: "Academic year end date isn't a valid date." };
+    if (parsedEnd <= start) return { error: "Academic year end date must be after the start date." };
+    const latest = new Date(Date.UTC(start.getUTCFullYear() + 2, start.getUTCMonth(), start.getUTCDate()));
+    if (parsedEnd >= latest) return { error: "Academic year end date must be within 2 years of the start date." };
+    end = parsedEnd;
+  }
+
   const offered = new Set(formData.getAll("classesOffered").filter((v): v is string => typeof v === "string"));
   const classes: OnboardingData["classes"] = [];
   for (const grade of OFFERED_CLASSES) {
@@ -185,7 +199,7 @@ export function parseOnboarding(formData: FormData, today: Date = new Date()): {
       adminEmail,
       academicYearLabel: chosenYear.label,
       academicYearStart: start,
-      academicYearEnd: academicYearEnd(start),
+      academicYearEnd: end,
       classes,
     },
   };

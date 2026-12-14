@@ -15,11 +15,14 @@ export default function LoginCredentials({
   status,
   onReset,
   title = "Login",
+  stacked = false,
 }: {
   username: string;
   status: PasswordStatus;
   onReset?: () => Promise<{ error?: string } | void>;
   title?: string;
+  /** Password under the username instead of beside it. */
+  stacked?: boolean;
 }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -50,7 +53,7 @@ export default function LoginCredentials({
       <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--faint)" }}>
         {title}
       </div>
-      <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="m-1col" style={{ display: "grid", gridTemplateColumns: stacked ? "1fr" : "1fr 1fr", gap: 12 }}>
         <div>
           <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Username</div>
           <div className="mono" style={{ fontSize: 13.5, fontWeight: 700 }}>

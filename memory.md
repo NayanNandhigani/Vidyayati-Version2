@@ -707,3 +707,19 @@ sequence column exists). Seller details live in
 lib/platform-billing-details.ts: only the name "Vidya Yati" is set; address,
 email, phone, GSTIN wait for Nayan. Download links: after "Create invoice",
 and in the Record a payment panel (Subscriptions page and school Billing tab).
+
+---
+
+## 2026-12-14 — Onboarding end date; Access tab layout (Nayan)
+
+- **Onboarding, Academic information:** added "Academic year end date"
+  (date, optional). Blank keeps the old default (the day before the same
+  date next year); a given date must be after the start date and within
+  2 years of it.
+- **School page, Access management tab:** the School Admin login card
+  now shows the password under the username (`LoginCredentials` gained a
+  `stacked` option; other screens unchanged), and the Limits card (seat
+  caps, branch group) sits beside it at the top instead of at the bottom
+  of the tab. Layout only; no data or permission changes.
+- Follow-up (same day, Nayan): Academic year end date is **required**;
+  no default end date any more.
