@@ -723,3 +723,16 @@ and in the Record a payment panel (Subscriptions page and school Billing tab).
   of the tab. Layout only; no data or permission changes.
 - Follow-up (same day, Nayan): Academic year end date is **required**;
   no default end date any more.
+
+## 2026-12-14 — PDF downloads failed on Vercel (missing pdfkit fonts)
+
+Invoice PDF download errored on the test site: "Cannot find module
+.../pdfkit/js/standard-fonts/Helvetica.cjs". pdfkit loads its built-in fonts
+via a package "imports" alias that Vercel's file tracing doesn't follow, so
+the font files were left out of the function. Fix: next.config.js
+`outputFileTracingIncludes` adds `node_modules/pdfkit/js/standard-fonts`
+to every `/api/**` route (also covers certificate, hall-ticket and
+report-card PDFs, which had the same gap). Also added a **Print** link
+(`?view=1` opens the PDF inline in a new tab) next to Download, after
+Create invoice and in the Record a payment panel (Nayan wanted a printable
+receipt).
