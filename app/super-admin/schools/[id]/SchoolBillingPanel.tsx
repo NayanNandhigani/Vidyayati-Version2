@@ -18,6 +18,16 @@ export type SchoolInvoiceRow = {
   lastPaymentDate: string | null;
 };
 
+export type SchoolPaymentRow = {
+  id: string;
+  invoiceId: string;
+  billingPeriod: string;
+  amount: number;
+  method: string;
+  referenceNo: string | null;
+  paidOn: string;
+};
+
 const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
   PAID: { bg: "var(--good-tint)", fg: "var(--good)", label: "Paid" },
   PENDING_SOON: { bg: "var(--warn-tint)", fg: "var(--warn)", label: "Due soon" },
@@ -34,7 +44,7 @@ function rowStatus(r: SchoolInvoiceRow): keyof typeof STATUS_STYLE {
   return "PENDING";
 }
 
-export default function SchoolBillingPanel({ schoolId, invoices }: { schoolId: string; invoices: SchoolInvoiceRow[] }) {
+export default function SchoolBillingPanel({ schoolId, invoices, payments }: { schoolId: string; invoices: SchoolInvoiceRow[]; payments: SchoolPaymentRow[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(invoices.find((r) => rowStatus(r) !== "PAID")?.id ?? null);
   const selected = invoices.find((r) => r.id === selectedId);
 
@@ -84,6 +94,42 @@ export default function SchoolBillingPanel({ schoolId, invoices }: { schoolId: s
                 </div>
               );
             })}
+          </div>
+        )}
+
+        <div style={{ fontSize: 12.5, fontWeight: 700, margin: "18px 0 10px" }}>Payments</div>
+        {payments.length === 0 ? (
+          <div style={{ fontSize: 12.5, color: "var(--faint)", padding: "10px 0" }}>No payments recorded yet for this school.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {payments.map((p) => (
+              <div
+                key={p.id}
+                onClick={() => setSelectedId(p.invoiceId)}
+                title="Show this payment's invoice"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 0.8fr 0.9fr 0.9fr",
+                  alignItems: "center",
+                  padding: "9px 10px",
+                  borderRadius: 8,
+                  fontSize: 12.5,
+                  cursor: "pointer",
+                  background: "var(--paper)",
+                  border: "1px solid var(--line)",
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600 }}>{p.billingPeriod}</div>
+                  {p.referenceNo && <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>{p.referenceNo}</div>}
+                </div>
+                <div className="mono" style={{ color: "var(--good)" }}>{formatINR(p.amount)}</div>
+                <div style={{ color: "var(--muted)" }}>{p.method}</div>
+                <div className="mono" style={{ color: "var(--muted)", textAlign: "right" }}>
+                  {formatIST(p.paidOn, { day: "2-digit", month: "short", year: "numeric" })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
