@@ -24,6 +24,7 @@ function form(overrides: Record<string, string | string[]> = {}) {
     adminEmail: "",
     academicYear: "2026–27",
     academicYearStart: "2026-06-01",
+    academicYearEnd: "2027-05-31",
     ...overrides,
   };
   const fd = new FormData();
@@ -91,6 +92,21 @@ describe("parseOnboarding", () => {
     ];
     for (const bad of bads) {
       expect(parseOnboarding(form(bad), TODAY).error, JSON.stringify(bad)).toBeTruthy();
+    }
+  });
+});
+
+describe("academic year end date", () => {
+  it("is required", () => {
+    expect(parseOnboarding(form({ academicYearEnd: "" }), TODAY).error).toBe("Academic year end date is required.");
+  });
+  it("uses the date given", () => {
+    const r = parseOnboarding(form({ academicYearEnd: "2027-04-30" }), TODAY);
+    expect(r.data!.academicYearEnd.toISOString().slice(0, 10)).toBe("2027-04-30");
+  });
+  it("rejects an end on or before the start, or too far out", () => {
+    for (const v of ["2026-06-01", "2026-05-01", "2028-06-01", "2027-13-01"]) {
+      expect(parseOnboarding(form({ academicYearEnd: v }), TODAY).error, v).toBeTruthy();
     }
   });
 });

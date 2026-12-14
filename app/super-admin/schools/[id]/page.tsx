@@ -180,13 +180,32 @@ async function AccessTab({ school }: { school: SchoolWithAdmin }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div className="card" style={{ padding: 22 }}>
-        <SectionTitle>School Admin login</SectionTitle>
-        <AccessControlPanel
-          schoolId={school.id}
-          loginBlocked={school.loginBlocked}
-          admin={admin ? { id: admin.id, name: admin.name, username: admin.username, passwordStatus: passwordStatus(admin) } : null}
-        />
+      {/* School Admin login (username, password under it) with Limits beside it — Nayan 2026-12-14 */}
+      <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "start" }}>
+        <div className="card" style={{ padding: 22 }}>
+          <SectionTitle>School Admin login</SectionTitle>
+          <AccessControlPanel
+            schoolId={school.id}
+            loginBlocked={school.loginBlocked}
+            admin={admin ? { id: admin.id, name: admin.name, username: admin.username, passwordStatus: passwordStatus(admin) } : null}
+          />
+        </div>
+
+        <div className="card" style={{ padding: 22 }}>
+          <SectionTitle>Limits</SectionTitle>
+          <SubSectionTitle first>Seat caps</SubSectionTitle>
+          <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px" }}>
+            <CapsForm school={{ id: school.id, maxStudents: school.maxStudents, maxStaff: school.maxStaff, studentCount, staffCount }} />
+          </div>
+          {showSchoolGroups && (
+            <>
+              <SubSectionTitle>Branch group</SubSectionTitle>
+              <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px" }}>
+                <SchoolGroupField schoolId={school.id} groupId={school.groupId} groups={schoolGroups} />
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="card" style={{ padding: 22 }}>
@@ -195,22 +214,6 @@ async function AccessTab({ school }: { school: SchoolWithAdmin }) {
         <ModuleAccessGrid schoolId={school.id} disabledModules={school.disabledModules} />
         <SubSectionTitle>Feature access (depth)</SubSectionTitle>
         <FeatureAccessGrid schoolId={school.id} enabledKeys={featureFlagsRaw.map((f) => f.key)} />
-      </div>
-
-      <div className="card" style={{ padding: 22 }}>
-        <SectionTitle>Limits</SectionTitle>
-        <SubSectionTitle first>Seat caps</SubSectionTitle>
-        <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px" }}>
-          <CapsForm school={{ id: school.id, maxStudents: school.maxStudents, maxStaff: school.maxStaff, studentCount, staffCount }} />
-        </div>
-        {showSchoolGroups && (
-          <>
-            <SubSectionTitle>Branch group</SubSectionTitle>
-            <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px" }}>
-              <SchoolGroupField schoolId={school.id} groupId={school.groupId} groups={schoolGroups} />
-            </div>
-          </>
-        )}
       </div>
     </div>
   );
