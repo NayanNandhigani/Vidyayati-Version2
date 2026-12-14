@@ -130,6 +130,15 @@ async function ProfileTab({ school, canManage }: { school: SchoolWithAdmin; canM
         <SectionTitle>School details</SectionTitle>
         <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
           <DetailRow label="Admin" value={admin?.name ?? "—"} />
+          <DetailRow label="Admin email" value={admin?.email ?? "—"} />
+          <DetailRow label="School type" value={school.schoolType ?? "—"} />
+          <DetailRow label="Board" value={school.affiliationBoard ?? "—"} />
+          <DetailRow label="Affiliation no." value={school.affiliationNumber ?? "—"} mono />
+          <DetailRow label="Established" value={school.yearEstablished ? String(school.yearEstablished) : "—"} mono />
+          <DetailRow label="School email" value={school.email ?? "—"} />
+          <DetailRow label="Area" value={school.area ?? "—"} />
+          <DetailRow label="Principal" value={school.principalName ?? "—"} />
+          <DetailRow label="Principal email" value={school.principalEmail ?? "—"} />
           <DetailRow label="Onboarded" value={formatIST(school.onboardedOn, { day: "2-digit", month: "short", year: "numeric" })} mono last />
         </div>
         <SchoolEditForm school={{ id: school.id, name: school.name, code: school.code, city: school.city, state: school.state }} />
