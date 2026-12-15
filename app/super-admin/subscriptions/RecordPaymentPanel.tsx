@@ -10,7 +10,7 @@ type Invoice = { id: string; schoolName: string; billingPeriod: string; amount: 
 
 const initialState: PaymentFormState = {};
 
-export default function RecordPaymentPanel({ invoice }: { invoice: Invoice }) {
+export default function RecordPaymentPanel({ invoice, hideHeading }: { invoice: Invoice; hideHeading?: boolean }) {
   const [state, formAction, pending] = useActionState(recordSubscriptionPayment, initialState);
   const keep = useKeepFormValues(state);
 
@@ -19,8 +19,12 @@ export default function RecordPaymentPanel({ invoice }: { invoice: Invoice }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflow: "hidden" }}>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>Record a payment</div>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>Apply a payment against an outstanding invoice.</div>
+      {!hideHeading && (
+        <>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>Record a payment</div>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>Apply a payment against an outstanding invoice.</div>
+        </>
+      )}
 
       <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 14px", marginBottom: 14, flex: "none" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>

@@ -13,6 +13,8 @@ import {
   EARLIEST_ESTABLISHED_YEAR,
   academicYearOptions,
 } from "@/lib/school-onboarding";
+import { FREE_TRIAL_DAYS, BILLING_CYCLES, annualTotal, perBillAmount, cycleInfo } from "@/lib/subscription-pricing";
+import { formatINR } from "@/lib/format";
 
 const initialState: SchoolFormState = {};
 
@@ -21,6 +23,19 @@ export default function OnboardForm() {
   const [state, formAction, pending] = useActionState(onboardSchool, initialState);
   const keep = useKeepFormValues(state);
   const [offered, setOffered] = useState<Set<string>>(new Set());
+
+  // 5. Pricing and billing (lib/subscription-pricing.ts)
+  const [pricingMode, setPricingMode] = useState<"TRIAL" | "PAID">("TRIAL");
+  const [pricePerStudent, setPricePerStudent] = useState("");
+  const [studentCount, setStudentCount] = useState("");
+  const [billingCycle, setBillingCycle] = useState<string>("YEARLY");
+  // Contract dates follow the academic year dates until edited by hand.
+  const [contractStart, setContractStart] = useState("");
+  const [contractEnd, setContractEnd] = useState("");
+  const [firstInvoiceDue, setFirstInvoiceDue] = useState("");
+  const [touched, setTouched] = useState({ start: false, end: false, due: false });
+  const annual = annualTotal(Number(pricePerStudent) || 0, Number(studentCount) || 0);
+  const perBill = perBillAmount(annual, billingCycle);
 
   const thisYear = new Date().getFullYear();
   const establishedYears = Array.from({ length: thisYear - EARLIEST_ESTABLISHED_YEAR + 1 }, (_, i) => thisYear - i);
@@ -43,7 +58,7 @@ export default function OnboardForm() {
           ×
         </Link>
       </div>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>New schools start on a 30-day trial by default. Fields marked * are required.</div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>Choose a {FREE_TRIAL_DAYS}-day free trial or a paid subscription in section 5. Fields marked * are required.</div>
 
       <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 11, overflowY: "auto", flex: 1, minHeight: 0 }}>
         <SectionHeading first>1. School information</SectionHeading>
@@ -174,12 +189,30 @@ export default function OnboardForm() {
           </label>
           <label className="field">
             Academic year start date *
-            <input className="in" type="date" name="academicYearStart" required />
+            <input
+              className="in"
+              type="date"
+              name="academicYearStart"
+              required
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!touched.start) setContractStart(v);
+                if (!touched.due) setFirstInvoiceDue(v);
+              }}
+            />
           </label>
         </div>
         <label className="field">
           Academic year end date *
-          <input className="in" type="date" name="academicYearEnd" required />
+          <input
+            className="in"
+            type="date"
+            name="academicYearEnd"
+            required
+            onChange={(e) => {
+              if (!touched.end) setContractEnd(e.target.value);
+            }}
+          />
         </label>
 
         <div className="field">
@@ -207,6 +240,114 @@ export default function OnboardForm() {
               ))}
             </div>
           </div>
+        )}
+
+        <SectionHeading>5. Pricing and billing</SectionHeading>
+        <div className="field">
+          Subscription *
+          <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+            {(
+              [
+                { value: "TRIAL", label: `${FREE_TRIAL_DAYS}-day free trial`, hint: "No price, contract or invoice yet." },
+                { value: "PAID", label: "Paid subscription", hint: "No free trial. Creates a draft contract and the first invoice." },
+              ] as const
+            ).map((o) => (
+              <label
+                key={o.value}
+                style={{ flex: "1 1 200px", display: "flex", gap: 8, alignItems: "flex-start", border: `1px solid ${pricingMode === o.value ? "var(--marigold)" : "var(--line)"}`, background: pricingMode === o.value ? "var(--marigold-tint)" : "var(--card)", borderRadius: 8, padding: "9px 11px", cursor: "pointer" }}
+              >
+                <input type="radio" name="pricingMode" value={o.value} checked={pricingMode === o.value} onChange={() => setPricingMode(o.value)} style={{ marginTop: 2 }} />
+                <span>
+                  <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>{o.label}</span>
+                  <span style={{ display: "block", fontSize: 11.5, fontWeight: 400, color: "var(--muted)" }}>{o.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {pricingMode === "PAID" && (
+          <>
+            <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <label className="field">
+                Price per student, per year (₹) *
+                <input className="in mono" type="number" name="pricePerStudent" required min={0.01} step={0.01} placeholder="e.g. 600" value={pricePerStudent} onChange={(e) => setPricePerStudent(e.target.value)} />
+              </label>
+              <label className="field">
+                Number of students *
+                <input className="in mono" type="number" name="studentCount" required min={1} step={1} placeholder="e.g. 850" value={studentCount} onChange={(e) => setStudentCount(e.target.value)} />
+              </label>
+            </div>
+            <label className="field">
+              Billing cycle *
+              <select className="in" name="billingCycle" required value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)}>
+                {BILLING_CYCLES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "9px 12px", fontSize: 12.5, display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "var(--muted)" }}>Annual fee (price × students)</span>
+                <span className="mono" style={{ fontWeight: 600 }}>{formatINR(annual)}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "var(--muted)" }}>Each invoice ({cycleInfo(billingCycle).label.toLowerCase()})</span>
+                <span className="mono" style={{ fontWeight: 600 }}>{formatINR(perBill)}</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Amounts are before GST.</div>
+            </div>
+            <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <label className="field">
+                Contract start date *
+                <input
+                  className="in"
+                  type="date"
+                  name="contractStart"
+                  required
+                  value={contractStart}
+                  onChange={(e) => {
+                    setContractStart(e.target.value);
+                    setTouched((t) => ({ ...t, start: true }));
+                    if (!touched.due) setFirstInvoiceDue(e.target.value);
+                  }}
+                />
+              </label>
+              <label className="field">
+                Contract end date *
+                <input
+                  className="in"
+                  type="date"
+                  name="contractEnd"
+                  required
+                  value={contractEnd}
+                  onChange={(e) => {
+                    setContractEnd(e.target.value);
+                    setTouched((t) => ({ ...t, end: true }));
+                  }}
+                />
+              </label>
+            </div>
+            <label className="field">
+              First invoice due date *
+              <input
+                className="in"
+                type="date"
+                name="firstInvoiceDue"
+                required
+                value={firstInvoiceDue}
+                onChange={(e) => {
+                  setFirstInvoiceDue(e.target.value);
+                  setTouched((t) => ({ ...t, due: true }));
+                }}
+              />
+            </label>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>
+              Creating the school also creates a draft contract (standard School Subscription Agreement) and the first invoice. Both can be downloaded or printed as PDF from Contracts and Subscriptions &amp; Billing.
+            </div>
+          </>
         )}
 
         {state.error && (
