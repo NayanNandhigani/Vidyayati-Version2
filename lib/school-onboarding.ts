@@ -4,6 +4,7 @@
 
 import { isValidPinCode } from "./indian";
 import { validateEmail, validateOptionalEmail } from "./validation";
+import { parsePricing, type PricingData } from "./subscription-pricing";
 
 export const SCHOOL_TYPES = ["Government", "Private", "International"] as const;
 
@@ -72,6 +73,8 @@ export type OnboardingData = {
   academicYearEnd: Date;
   /** Each offered class with its section letters, in OFFERED_CLASSES order. */
   classes: { grade: string; sections: string[] }[];
+  /** 5. Pricing and billing: free trial, or paid (lib/subscription-pricing.ts). */
+  pricing: PricingData;
 };
 
 export function parseOnboarding(formData: FormData, today: Date = new Date()): { data: OnboardingData; error?: undefined } | { error: string; data?: undefined } {
@@ -178,6 +181,10 @@ export function parseOnboarding(formData: FormData, today: Date = new Date()): {
     if (!(OFFERED_CLASSES as readonly string[]).includes(v)) return { error: `"${v}" isn't a class on the list.` };
   }
 
+  // 5. Pricing and billing
+  const pricing = parsePricing(get);
+  if (pricing.error !== undefined) return { error: pricing.error };
+
   return {
     data: {
       name,
@@ -201,6 +208,7 @@ export function parseOnboarding(formData: FormData, today: Date = new Date()): {
       academicYearStart: start,
       academicYearEnd: end,
       classes,
+      pricing: pricing.data,
     },
   };
 }

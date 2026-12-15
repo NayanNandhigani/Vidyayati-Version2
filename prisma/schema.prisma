@@ -510,6 +510,11 @@ model Contract {
   contractNumber  String         @unique @map("contract_number")
   billingCycle    Recurrence     @default(YEARLY) @map("billing_cycle")
   annualFee       Decimal        @map("annual_fee") @db.Decimal(12, 2)
+  // Per-student pricing from the onboarding form (Nayan, 2026-12-15):
+  // annualFee = pricePerStudent x studentCount. Null on contracts made
+  // without it (flat fee from the Contracts page).
+  pricePerStudent Decimal?       @map("price_per_student") @db.Decimal(10, 2)
+  studentCount    Int?           @map("student_count")
   startDate       DateTime       @map("start_date")
   endDate         DateTime       @map("end_date")
   termsBody       String         @map("terms_body") @db.Text

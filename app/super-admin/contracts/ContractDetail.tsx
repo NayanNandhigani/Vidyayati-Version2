@@ -132,14 +132,23 @@ export default function ContractDetail({ contract, canManage }: { contract: Cont
         )}
       </div>
 
-      <Link
-        href={`/super-admin/contracts/${contract.id}/print`}
-        target="_blank"
-        style={{ marginTop: 12, textAlign: "center", background: "var(--ink2)", borderRadius: 8, padding: 10, fontSize: 12.5, fontWeight: 700, color: "#fff", textDecoration: "none", flex: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-      >
-        <IconFileText style={{ width: 15, height: 15 }} />
-        Open printable / downloadable copy
-      </Link>
+      <div style={{ marginTop: 12, display: "flex", gap: 8, flex: "none" }}>
+        <a
+          href={`/api/contracts/${contract.id}/pdf`}
+          style={{ flex: 1, textAlign: "center", background: "var(--ink2)", borderRadius: 8, padding: 10, fontSize: 12.5, fontWeight: 700, color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+        >
+          <IconFileText style={{ width: 15, height: 15 }} />
+          Download contract PDF
+        </a>
+        <a
+          href={`/api/contracts/${contract.id}/pdf?view=1`}
+          target="_blank"
+          rel="noopener"
+          style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ink)", textDecoration: "none" }}
+        >
+          Print 🖨
+        </a>
+      </div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ function form(overrides: Record<string, string | string[]> = {}) {
     academicYear: "2026–27",
     academicYearStart: "2026-06-01",
     academicYearEnd: "2027-05-31",
+    pricingMode: "TRIAL",
     ...overrides,
   };
   const fd = new FormData();

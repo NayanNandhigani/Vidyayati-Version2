@@ -53,7 +53,7 @@ export default function SchoolBillingPanel({ schoolId, invoices, payments }: { s
       <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
           <div style={{ fontSize: 12.5, fontWeight: 700 }}>Invoices</div>
-          <Link href={`/super-admin/subscriptions/new?school=${schoolId}`} style={{ fontSize: 12, fontWeight: 600, color: "var(--marigold-deep)", textDecoration: "none" }}>
+          <Link href={`/super-admin/subscriptions?newInvoice=1&school=${schoolId}`} style={{ fontSize: 12, fontWeight: 600, color: "var(--marigold-deep)", textDecoration: "none" }}>
             + New invoice
           </Link>
         </div>

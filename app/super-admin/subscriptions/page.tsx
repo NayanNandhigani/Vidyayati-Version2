@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatINR } from "@/lib/format";
-import SubscriptionsView from "./SubscriptionsView";
+import SubscriptionsView, { SubscriptionsActions } from "./SubscriptionsView";
 
-export default async function SubscriptionsPage() {
+export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<{ newInvoice?: string; school?: string }> }) {
+  const params = await searchParams;
   const now = new Date();
   const fyStart = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1);
 
@@ -40,6 +40,11 @@ export default async function SubscriptionsPage() {
   });
   const arr = latestInvoicePerSchool.reduce((s, inv) => s + Number(inv.amount), 0);
 
+  const [schools, plans] = await Promise.all([
+    db.school.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+  ]);
+
   const overdueSchools = rows.filter((r) => r.status !== "PAID" && new Date(r.dueDate) < now);
 
   return (
@@ -51,9 +56,7 @@ export default async function SubscriptionsPage() {
           </div>
           <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 2 }}>Schools' subscription payments to Vidya Yati</div>
         </div>
-        <Link href="/super-admin/subscriptions/new" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "9px 16px", fontSize: 13.5, fontWeight: 600, textDecoration: "none", color: "var(--ink)" }}>
-          + Create invoice
-        </Link>
+        <SubscriptionsActions schools={schools} plans={plans.map((p) => ({ id: p.id, name: p.name, price: Number(p.price) }))} rows={rows} openNewInvoice={params.newInvoice === "1"} defaultSchoolId={params.school} />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14 }}>

@@ -12,6 +12,7 @@ import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags";
 import { initialPasswordFields } from "@/lib/initial-password";
 import { resetPasswordToDefault } from "@/lib/account-reset";
 import { parseOnboarding } from "@/lib/school-onboarding";
+import { buildContractTemplate, generateContractNumber } from "@/lib/contracts";
 
 const AADHAR_PATTERN = /^\d{12}$/;
 
@@ -70,13 +71,18 @@ export async function onboardSchool(_prevState: SchoolFormState, formData: FormD
 
   const initialPassword = await initialPasswordFields();
   const code = await generateSchoolCode(d.name);
+  const session = await auth();
+  const pricing = d.pricing;
+  // A paid school gets no free trial (Nayan, 2026-12-15): it starts ACTIVE
+  // with a draft contract and its first invoice, created below.
+  const contractNumber = pricing.mode === "PAID" ? await generateContractNumber() : null;
 
   const school = await db.$transaction(async (tx) => {
     const created = await tx.school.create({
       data: {
         code,
         name: d.name,
-        status: "TRIAL",
+        status: pricing.mode === "PAID" ? "ACTIVE" : "TRIAL",
         schoolType: d.schoolType,
         affiliationBoard: d.affiliationBoard,
         yearEstablished: d.yearEstablished,
@@ -106,10 +112,54 @@ export async function onboardSchool(_prevState: SchoolFormState, formData: FormD
     });
     const classRows = d.classes.flatMap((c) => c.sections.map((section) => ({ schoolId: created.id, yearId: year.id, grade: c.grade, section })));
     if (classRows.length > 0) await tx.class.createMany({ data: classRows });
+
+    if (pricing.mode === "PAID" && contractNumber) {
+      const cityLine = [d.area, d.city, d.state, d.postalCode].filter(Boolean).join(", ");
+      await tx.contract.create({
+        data: {
+          schoolId: created.id,
+          contractNumber,
+          billingCycle: pricing.billingCycle,
+          annualFee: pricing.annualFee,
+          pricePerStudent: pricing.pricePerStudent,
+          studentCount: pricing.studentCount,
+          startDate: pricing.contractStart,
+          endDate: pricing.contractEnd,
+          status: "DRAFT",
+          createdByUserId: session?.user.id,
+          termsBody: buildContractTemplate({
+            schoolName: d.name,
+            billingCycle: pricing.billingCycle,
+            annualFee: pricing.annualFee,
+            pricePerStudent: pricing.pricePerStudent,
+            studentCount: pricing.studentCount,
+            startDate: pricing.contractStart,
+            endDate: pricing.contractEnd,
+            schoolAddress: [d.addressLine, cityLine].filter(Boolean).join(", "),
+            board: d.affiliationBoard,
+            affiliationNumber: d.affiliationNumber,
+            principalName: d.principalName,
+          }),
+        },
+      });
+      await tx.subscriptionInvoice.create({
+        data: {
+          schoolId: created.id,
+          amount: pricing.firstInvoiceAmount,
+          billingPeriod: pricing.firstBillingPeriod,
+          dueDate: pricing.firstInvoiceDue,
+          status: "PENDING",
+        },
+      });
+    }
     return created;
   });
 
   revalidatePath("/super-admin/schools");
+  if (pricing.mode === "PAID") {
+    revalidatePath("/super-admin/contracts");
+    revalidatePath("/super-admin/subscriptions");
+  }
   redirect(`/super-admin/schools/${school.id}?tab=access`);
 }
 

@@ -2,12 +2,11 @@
 
 import { useKeepFormValues } from "@/components/form/useKeepFormValues";
 import { useActionState, useState } from "react";
-import Link from "next/link";
-import { createInvoice, type InvoiceFormState } from "../actions";
+import { createInvoice, type InvoiceFormState } from "./actions";
 
 const initialState: InvoiceFormState = {};
 
-export default function NewInvoiceForm({ schools, plans, defaultSchoolId }: { schools: { id: string; name: string }[]; plans: { id: string; name: string; price: number }[]; defaultSchoolId?: string }) {
+export default function NewInvoiceForm({ schools, plans, defaultSchoolId, onClose }: { schools: { id: string; name: string }[]; plans: { id: string; name: string; price: number }[]; defaultSchoolId?: string; onClose: () => void }) {
   const [state, formAction, pending] = useActionState(createInvoice, initialState);
   const keep = useKeepFormValues(state);
   const [planId, setPlanId] = useState("");
@@ -21,7 +20,7 @@ export default function NewInvoiceForm({ schools, plans, defaultSchoolId }: { sc
   }
 
   return (
-    <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 440 }}>
+    <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <label className="field">
         School
         <select className="in" name="schoolId" required defaultValue={defaultSchoolId ?? ""}>
@@ -78,9 +77,9 @@ export default function NewInvoiceForm({ schools, plans, defaultSchoolId }: { sc
         <button type="submit" disabled={pending} style={{ background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 8, padding: "9px 18px", fontSize: 13.5, fontWeight: 700, cursor: pending ? "default" : "pointer" }}>
           {pending ? "Creating…" : "Create invoice"}
         </button>
-        <Link href="/super-admin/subscriptions" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "9px 18px", fontSize: 13.5, fontWeight: 600, textDecoration: "none", color: "var(--ink)" }}>
-          Cancel
-        </Link>
+        <button type="button" onClick={onClose} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "9px 18px", fontSize: 13.5, fontWeight: 600, cursor: "pointer", color: "var(--ink)" }}>
+          {state.createdInvoiceId ? "Close" : "Cancel"}
+        </button>
       </div>
     </form>
   );
