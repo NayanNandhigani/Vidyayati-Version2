@@ -20,7 +20,7 @@
 // hold alongside WhatsApp messaging. Revisit once that's unblocked.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   // Loads `include`d relations with one SQL query (JOINs) instead of one
   // query per relation level. Every relation level used to be a separate
   // round trip to the database, which is what made pages slow on a remote
@@ -58,7 +58,7 @@ enum SalesStage {
 model School {
   id                  String       @id @default(cuid())
   code                String       @unique
-  examFailLabel String? @map("exam_fail_label") // overall result shown when a subject is failed; null = "Needs improvement" (lib/exam-rules.ts)
+  examFailLabel       String?      @map("exam_fail_label") // overall result shown when a subject is failed; null = "Needs improvement" (lib/exam-rules.ts)
   name                String
   city                String?
   state               String?
@@ -96,141 +96,141 @@ model School {
   // Platform-owner controls — module access, seat caps, and the ability to
   // pause an account. All independent of SchoolStatus (subscription
   // lifecycle) and UserStatus (individual account state).
-  disabledModules String[] @default([]) @map("disabled_modules") // sidebar-config.ts module names turned OFF for this school; absent = enabled
-  maxStudents     Int?     @map("max_students") // null = uncapped
-  maxStaff        Int?     @map("max_staff") // null = uncapped
-  loginBlocked    Boolean  @default(false) @map("login_blocked")
-  admissionNoPrefix String? @map("admission_no_prefix") // used only to suggest the next admission number in the New Student form — admissionNo itself stays a free-text, manually-editable field exactly as before
-  attendanceDefaulterThresholdPct Int? @map("attendance_defaulter_threshold_pct") // a student below this overall attendance % is flagged a defaulter; null = feature not configured
+  disabledModules                 String[] @default([]) @map("disabled_modules") // sidebar-config.ts module names turned OFF for this school; absent = enabled
+  maxStudents                     Int?     @map("max_students") // null = uncapped
+  maxStaff                        Int?     @map("max_staff") // null = uncapped
+  loginBlocked                    Boolean  @default(false) @map("login_blocked")
+  admissionNoPrefix               String?  @map("admission_no_prefix") // used only to suggest the next admission number in the New Student form — admissionNo itself stays a free-text, manually-editable field exactly as before
+  attendanceDefaulterThresholdPct Int?     @map("attendance_defaulter_threshold_pct") // a student below this overall attendance % is flagged a defaulter; null = feature not configured
   // How much a HALF_DAY counts toward the attendance rate — 0.5 (default,
   // counts as half-present) or 1.0 (counts as fully present). Used
   // everywhere an attendance percentage is shown; a half-day used to be
   // silently treated as 0 (fully absent) in that rate with no way to
   // change it.
-  halfDayAttendanceWeight Decimal @default(0.5) @map("half_day_attendance_weight") @db.Decimal(3, 2)
-  consecutiveAbsenceAlertDays     Int? @map("consecutive_absence_alert_days") // flag a student after this many consecutive ABSENT days; null = not configured
-  resultsLockUntilFeesCleared     Boolean @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed
-  homeworkGraceDays Int? @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched
-  feeLateFinePerDay     Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount
-  feeLateFineGraceDays  Int?     @map("fee_late_fine_grace_days") // days past due before the fine starts accruing
-  gstNumber             String?  @map("gst_number")
-  gstRatePercent        Decimal? @map("gst_rate_percent") @db.Decimal(5, 2)
-  accountsApprovalThreshold Decimal? @map("accounts_approval_threshold") @db.Decimal(12, 2) // a manual transaction at or above this amount needs a second admin's approval before posting; null = feature not configured
-  pfPercent  Decimal? @map("pf_percent") @db.Decimal(5, 2)
-  esiPercent Decimal? @map("esi_percent") @db.Decimal(5, 2)
-  ptFixedAmount Decimal? @map("pt_fixed_amount") @db.Decimal(10, 2) // Professional Tax is normally a state-defined slab, not a %; modeled here as one flat per-month amount
-  tdsPercent Decimal? @map("tds_percent") @db.Decimal(5, 2)
-  libraryFineRatePerDay Decimal? @map("library_fine_rate_per_day") @db.Decimal(10, 2) // flat fine per day overdue, computed at return time and posted to AccountsTransaction — see requireFeature("library.barcodesAndFines")
-  libraryFineGraceDays  Int?     @map("library_fine_grace_days") // days past due before the fine starts accruing
-  udiseCode             String?  @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education)
-  affiliationBoard      String?  @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula
-  affiliationNumber     String?  @map("affiliation_number")
+  halfDayAttendanceWeight         Decimal  @default(0.5) @map("half_day_attendance_weight") @db.Decimal(3, 2)
+  consecutiveAbsenceAlertDays     Int?     @map("consecutive_absence_alert_days") // flag a student after this many consecutive ABSENT days; null = not configured
+  resultsLockUntilFeesCleared     Boolean  @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed
+  homeworkGraceDays               Int?     @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched
+  feeLateFinePerDay               Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount
+  feeLateFineGraceDays            Int?     @map("fee_late_fine_grace_days") // days past due before the fine starts accruing
+  gstNumber                       String?  @map("gst_number")
+  gstRatePercent                  Decimal? @map("gst_rate_percent") @db.Decimal(5, 2)
+  accountsApprovalThreshold       Decimal? @map("accounts_approval_threshold") @db.Decimal(12, 2) // a manual transaction at or above this amount needs a second admin's approval before posting; null = feature not configured
+  pfPercent                       Decimal? @map("pf_percent") @db.Decimal(5, 2)
+  esiPercent                      Decimal? @map("esi_percent") @db.Decimal(5, 2)
+  ptFixedAmount                   Decimal? @map("pt_fixed_amount") @db.Decimal(10, 2) // Professional Tax is normally a state-defined slab, not a %; modeled here as one flat per-month amount
+  tdsPercent                      Decimal? @map("tds_percent") @db.Decimal(5, 2)
+  libraryFineRatePerDay           Decimal? @map("library_fine_rate_per_day") @db.Decimal(10, 2) // flat fine per day overdue, computed at return time and posted to AccountsTransaction — see requireFeature("library.barcodesAndFines")
+  libraryFineGraceDays            Int?     @map("library_fine_grace_days") // days past due before the fine starts accruing
+  udiseCode                       String?  @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education)
+  affiliationBoard                String?  @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula
+  affiliationNumber               String?  @map("affiliation_number")
   // Onboarding form fields (Nayan's spec, 2026-12-14) — all nullable so
   // schools created before the new form keep working.
-  schoolType            String?  @map("school_type") // "Government" | "Private" | "International" (lib/school-onboarding.ts)
-  yearEstablished       Int?     @map("year_established")
-  area                  String?  // locality within the city, part of the registered address
-  principalName         String?  @map("principal_name")
-  principalEmail        String?  @map("principal_email")
+  schoolType                      String?  @map("school_type") // "Government" | "Private" | "International" (lib/school-onboarding.ts)
+  yearEstablished                 Int?     @map("year_established")
+  area                            String? // locality within the city, part of the registered address
+  principalName                   String?  @map("principal_name")
+  principalEmail                  String?  @map("principal_email")
 
-  contactPerson        SchoolContact?
-  users                User[]
-  invoices             SubscriptionInvoice[]
-  staffProfiles        StaffProfile[]
-  parents              Parent[]
-  studentParentLinks   StudentParentLink[]
-  academicYears        AcademicYear[]
-  terms                Term[]
-  academicGrades       AcademicGrade[]
-  enrollments          Enrollment[]
-  classes              Class[]
-  subjects             Subject[]
-  classSubjectTeachers ClassSubjectTeacher[]
-  students             Student[]
-  attendance           Attendance[]
-  staffAttendance      StaffAttendance[]
-  exams                Exam[]
-  examSubjects         ExamSubject[]
-  marks                Mark[]
-  assessmentComponents AssessmentComponent[]
-  examSchedules        ExamSchedule[]
-  studentResults       StudentResult[]
-  homework             Homework[]
-  homeworkSubmissions  HomeworkSubmission[]
-  timetableSlots       TimetableSlot[]
-  feeStructures        FeeStructure[]
-  classFeeDefaults     ClassFeeDefault[]
-  feeInstalments       FeeInstalment[]
-  feePayments          FeePayment[]
-  payrollRuns          PayrollRun[]
-  payrollAdjustments PayrollAdjustment[]
-  transportRoutes      TransportRoute[]
-  transportStops       TransportStop[]
-  transportAssignments StudentTransportAssignment[]
-  transportVehicles    TransportVehicle[]
-  vehicleLogs          VehicleLog[]
-  transportAttendance  TransportAttendance[]
-  hostelRooms          HostelRoom[]
-  hostelAllocations    HostelAllocation[]
-  libraryBooks         LibraryBook[]
-  libraryCirculations  LibraryCirculation[]
-  events               Event[]
-  eventChecklistItems  EventChecklistItem[]
-  certificateTemplates CertificateTemplate[]
-  certificatesIssued   CertificateIssued[]
-  announcements        Announcement[]
-  announcementReads    AnnouncementRead[]
-  accountsTransactions AccountsTransaction[]
-  admissionEnquiries   AdmissionEnquiry[]
-  staffPermissions     StaffPermission[]
-  websiteSettings      WebsiteSettings?
-  websiteElements      WebsiteElement[]
-  idCardTemplates      IdCardTemplate[]
-  screenCustomizations ScreenCustomization[]
-  notes                SchoolNote[]
-  activityLogs         ActivityLog[]
-  contracts            Contract[]
-  documents            SchoolDocument[]
-  mutationAuditLogs    MutationAuditLog[]
-  convertedFromLead    SalesLead?
-  salesActivities      SalesActivity[]
-  gradeScales          GradeScale[]
-  gradeBands           GradeBand[]
-  featureFlags         SchoolFeatureFlag[]
-  studentEmergencyContacts StudentEmergencyContact[]
-  personDocuments          PersonDocument[]
-  classCoTeachers          ClassCoTeacher[]
-  rooms                    Room[]
-  studentLeaveRequests     StudentLeaveRequest[]
-  examSeatings             ExamSeating[]
-  feeDiscounts             FeeDiscount[]
-  feeAdjustments           FeeAdjustment[]
-  dashboardReminders       DashboardReminder[]
-  dashboardNotes           DashboardNote[]
-  schoolAccountHeads       SchoolAccountHead[]
-  salaryComponents         SalaryComponent[]
-  staffLeaveTypes          StaffLeaveType[]
-  staffLeaveRequests       StaffLeaveRequest[]
-  inventoryAssets          InventoryAsset[]
-  inventoryConsumables     InventoryConsumable[]
-  inventoryStockMovements  InventoryStockMovement[]
-  inventoryStockItems      InventoryStockItem[]
+  contactPerson               SchoolContact?
+  users                       User[]
+  invoices                    SubscriptionInvoice[]
+  staffProfiles               StaffProfile[]
+  parents                     Parent[]
+  studentParentLinks          StudentParentLink[]
+  academicYears               AcademicYear[]
+  terms                       Term[]
+  academicGrades              AcademicGrade[]
+  enrollments                 Enrollment[]
+  classes                     Class[]
+  subjects                    Subject[]
+  classSubjectTeachers        ClassSubjectTeacher[]
+  students                    Student[]
+  attendance                  Attendance[]
+  staffAttendance             StaffAttendance[]
+  exams                       Exam[]
+  examSubjects                ExamSubject[]
+  marks                       Mark[]
+  assessmentComponents        AssessmentComponent[]
+  examSchedules               ExamSchedule[]
+  studentResults              StudentResult[]
+  homework                    Homework[]
+  homeworkSubmissions         HomeworkSubmission[]
+  timetableSlots              TimetableSlot[]
+  feeStructures               FeeStructure[]
+  classFeeDefaults            ClassFeeDefault[]
+  feeInstalments              FeeInstalment[]
+  feePayments                 FeePayment[]
+  payrollRuns                 PayrollRun[]
+  payrollAdjustments          PayrollAdjustment[]
+  transportRoutes             TransportRoute[]
+  transportStops              TransportStop[]
+  transportAssignments        StudentTransportAssignment[]
+  transportVehicles           TransportVehicle[]
+  vehicleLogs                 VehicleLog[]
+  transportAttendance         TransportAttendance[]
+  hostelRooms                 HostelRoom[]
+  hostelAllocations           HostelAllocation[]
+  libraryBooks                LibraryBook[]
+  libraryCirculations         LibraryCirculation[]
+  events                      Event[]
+  eventChecklistItems         EventChecklistItem[]
+  certificateTemplates        CertificateTemplate[]
+  certificatesIssued          CertificateIssued[]
+  announcements               Announcement[]
+  announcementReads           AnnouncementRead[]
+  accountsTransactions        AccountsTransaction[]
+  admissionEnquiries          AdmissionEnquiry[]
+  staffPermissions            StaffPermission[]
+  websiteSettings             WebsiteSettings?
+  websiteElements             WebsiteElement[]
+  idCardTemplates             IdCardTemplate[]
+  screenCustomizations        ScreenCustomization[]
+  notes                       SchoolNote[]
+  activityLogs                ActivityLog[]
+  contracts                   Contract[]
+  documents                   SchoolDocument[]
+  mutationAuditLogs           MutationAuditLog[]
+  convertedFromLead           SalesLead?
+  salesActivities             SalesActivity[]
+  gradeScales                 GradeScale[]
+  gradeBands                  GradeBand[]
+  featureFlags                SchoolFeatureFlag[]
+  studentEmergencyContacts    StudentEmergencyContact[]
+  personDocuments             PersonDocument[]
+  classCoTeachers             ClassCoTeacher[]
+  rooms                       Room[]
+  studentLeaveRequests        StudentLeaveRequest[]
+  examSeatings                ExamSeating[]
+  feeDiscounts                FeeDiscount[]
+  feeAdjustments              FeeAdjustment[]
+  dashboardReminders          DashboardReminder[]
+  dashboardNotes              DashboardNote[]
+  schoolAccountHeads          SchoolAccountHead[]
+  salaryComponents            SalaryComponent[]
+  staffLeaveTypes             StaffLeaveType[]
+  staffLeaveRequests          StaffLeaveRequest[]
+  inventoryAssets             InventoryAsset[]
+  inventoryConsumables        InventoryConsumable[]
+  inventoryStockMovements     InventoryStockMovement[]
+  inventoryStockItems         InventoryStockItem[]
   inventoryStockItemMovements InventoryStockItemMovement[]
-  inventorySales           InventorySale[]
-  inventorySaleItems       InventorySaleItem[]
-  schoolVendors            SchoolVendor[]
-  purchaseOrders           PurchaseOrder[]
-  hostelMessMenus          HostelMessMenu[]
-  hostelVisitorLogs        HostelVisitorLog[]
-  hostelOutingRequests     HostelOutingRequest[]
-  hostelFacilities         HostelFacility[]
-  hostelMealsServed        HostelMealServed[]
-  hostelMaintenanceLogs    HostelMaintenanceLog[]
-  hostelBeds               HostelBed[]
-  hostelAttendance         HostelAttendance[]
-  laundryTickets           LaundryTicket[]
-  laundryItems             LaundryItem[]
-  complianceDocuments      SchoolComplianceDocument[]
+  inventorySales              InventorySale[]
+  inventorySaleItems          InventorySaleItem[]
+  schoolVendors               SchoolVendor[]
+  purchaseOrders              PurchaseOrder[]
+  hostelMessMenus             HostelMessMenu[]
+  hostelVisitorLogs           HostelVisitorLog[]
+  hostelOutingRequests        HostelOutingRequest[]
+  hostelFacilities            HostelFacility[]
+  hostelMealsServed           HostelMealServed[]
+  hostelMaintenanceLogs       HostelMaintenanceLog[]
+  hostelBeds                  HostelBed[]
+  hostelAttendance            HostelAttendance[]
+  laundryTickets              LaundryTicket[]
+  laundryItems                LaundryItem[]
+  complianceDocuments         SchoolComplianceDocument[]
 
   @@map("schools")
 }
@@ -729,21 +729,21 @@ enum UserStatus {
 }
 
 model User {
-  id                 String     @id @default(cuid())
-  schoolId           String?    @map("school_id") // null for Super Admin accounts
-  school             School?    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  name               String
-  phone              String?
-  username           String     @unique
-  email              String?    @unique
-  passwordHash       String     @map("password_hash")
-  role               UserRole
-  status             UserStatus @default(ACTIVE)
-  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  id                  String     @id @default(cuid())
+  schoolId            String?    @map("school_id") // null for Super Admin accounts
+  school              School?    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name                String
+  phone               String?
+  username            String     @unique
+  email               String?    @unique
+  passwordHash        String     @map("password_hash")
+  role                UserRole
+  status              UserStatus @default(ACTIVE)
+  mustChangePassword  Boolean    @default(true) @map("must_change_password")
   // True while the account still has the initial password (lib/initial-password.ts),
   // which an admin may see and share; false once the user sets their own.
-  usesInitialPassword Boolean   @default(false) @map("uses_initial_password")
-  passwordChangedAt   DateTime? @map("password_changed_at") // when the user last set their own password
+  usesInitialPassword Boolean    @default(false) @map("uses_initial_password")
+  passwordChangedAt   DateTime?  @map("password_changed_at") // when the user last set their own password
   // Account-setup invitation (Architecture V1, Milestone 1) — replaces the
   // old "every account defaults to password 12345" pattern. A freshly
   // created account's passwordHash is an unusable random placeholder;
@@ -752,11 +752,11 @@ model User {
   // in plaintext. Both null once setup completes. The very first Super
   // Admin account (there is no seed data) is created the same way by
   // scripts/bootstrap-admin.ts — see Deployment.md.
-  setupTokenHash       String?   @unique @map("setup_token_hash")
-  setupTokenExpiresAt  DateTime? @map("setup_token_expires_at")
-  lastLoginAt        DateTime?  @map("last_login_at")
-  createdAt          DateTime   @default(now()) @map("created_at")
-  updatedAt          DateTime   @updatedAt @map("updated_at")
+  setupTokenHash      String?    @unique @map("setup_token_hash")
+  setupTokenExpiresAt DateTime?  @map("setup_token_expires_at")
+  lastLoginAt         DateTime?  @map("last_login_at")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
 
   staffProfile         StaffProfile?
   platformStaffProfile PlatformStaffProfile?
@@ -805,54 +805,54 @@ model StaffProfile {
   // which subset to show (e.g. teaching certification vs driver's
   // license) rather than this being two separate models. All optional —
   // additive on top of the fields already above.
-  employeeId              String?   @map("employee_id") // a school-facing code, distinct from the internal id — suggested at creation, editable
-  dob                     DateTime?
-  gender                  Gender?
-  bloodGroup              String?   @map("blood_group")
-  maritalStatus           String?   @map("marital_status")
-  nationality             String?
-  aadhaarNumber           String?   @map("aadhaar_number")
-  panNumber               String?   @map("pan_number")
-  mobilePrimary           String?   @map("mobile_primary")
-  mobileAlternate         String?   @map("mobile_alternate")
-  personalEmail           String?   @map("personal_email")
-  currentAddress          String?   @map("current_address") @db.Text
-  permanentAddress        String?   @map("permanent_address") @db.Text
-  emergencyContactName    String?   @map("emergency_contact_name")
-  emergencyContactPhone   String?   @map("emergency_contact_phone")
-  employmentType          String?   @map("employment_type") // Full-time / Part-time / Contract
-  workLocation            String?   @map("work_location")
-  reportingManagerId      String?   @map("reporting_manager_id")
-  reportingManager        StaffProfile?  @relation("ReportingManager", fields: [reportingManagerId], references: [id], onDelete: SetNull)
-  directReports           StaffProfile[] @relation("ReportingManager")
-  driversLicenseNo        String?   @map("drivers_license_no") // non-teaching (e.g. drivers)
-  teachingCertification   String?   @map("teaching_certification") // e.g. B.Ed — teaching staff
-  yearsOfExperience       Int?      @map("years_of_experience")
-  previousEmployerName    String?   @map("previous_employer_name")
-  previousDesignation     String?   @map("previous_designation")
-  salaryPayGrade          String?   @map("salary_pay_grade")
-  bankAccountNumber       String?   @map("bank_account_number")
-  ifscCode                String?   @map("ifsc_code")
-  bankName                String?   @map("bank_name")
-  pfNumber                String?   @map("pf_number")
-  uanNumber               String?   @map("uan_number")
-  esiNumber               String?   @map("esi_number")
+  employeeId            String?        @map("employee_id") // a school-facing code, distinct from the internal id — suggested at creation, editable
+  dob                   DateTime?
+  gender                Gender?
+  bloodGroup            String?        @map("blood_group")
+  maritalStatus         String?        @map("marital_status")
+  nationality           String?
+  aadhaarNumber         String?        @map("aadhaar_number")
+  panNumber             String?        @map("pan_number")
+  mobilePrimary         String?        @map("mobile_primary")
+  mobileAlternate       String?        @map("mobile_alternate")
+  personalEmail         String?        @map("personal_email")
+  currentAddress        String?        @map("current_address") @db.Text
+  permanentAddress      String?        @map("permanent_address") @db.Text
+  emergencyContactName  String?        @map("emergency_contact_name")
+  emergencyContactPhone String?        @map("emergency_contact_phone")
+  employmentType        String?        @map("employment_type") // Full-time / Part-time / Contract
+  workLocation          String?        @map("work_location")
+  reportingManagerId    String?        @map("reporting_manager_id")
+  reportingManager      StaffProfile?  @relation("ReportingManager", fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  directReports         StaffProfile[] @relation("ReportingManager")
+  driversLicenseNo      String?        @map("drivers_license_no") // non-teaching (e.g. drivers)
+  teachingCertification String?        @map("teaching_certification") // e.g. B.Ed — teaching staff
+  yearsOfExperience     Int?           @map("years_of_experience")
+  previousEmployerName  String?        @map("previous_employer_name")
+  previousDesignation   String?        @map("previous_designation")
+  salaryPayGrade        String?        @map("salary_pay_grade")
+  bankAccountNumber     String?        @map("bank_account_number")
+  ifscCode              String?        @map("ifsc_code")
+  bankName              String?        @map("bank_name")
+  pfNumber              String?        @map("pf_number")
+  uanNumber             String?        @map("uan_number")
+  esiNumber             String?        @map("esi_number")
 
-  permissions        StaffPermission[]
-  classesAsTeacher   Class[]             @relation("ClassTeacher")
-  timetableSlots     TimetableSlot[]
-  payrollRuns        PayrollRun[]
-  attendanceMarked   Attendance[]        @relation("AttendanceMarkedBy")
-  staffAttendance    StaffAttendance[]
-  homeworkAssigned   Homework[]
-  certificatesIssued CertificateIssued[]
-  subjectAssignments ClassSubjectTeacher[]
-  documents          PersonDocument[]
-  coTeacherOf        ClassCoTeacher[]
-  salaryComponents   SalaryComponent[]
-  leaveRequests      StaffLeaveRequest[]
-  wardenOfRooms      HostelRoom[]
-  examInvigilations  ExamSchedule[]
+  permissions            StaffPermission[]
+  classesAsTeacher       Class[]               @relation("ClassTeacher")
+  timetableSlots         TimetableSlot[]
+  payrollRuns            PayrollRun[]
+  attendanceMarked       Attendance[]          @relation("AttendanceMarkedBy")
+  staffAttendance        StaffAttendance[]
+  homeworkAssigned       Homework[]
+  certificatesIssued     CertificateIssued[]
+  subjectAssignments     ClassSubjectTeacher[]
+  documents              PersonDocument[]
+  coTeacherOf            ClassCoTeacher[]
+  salaryComponents       SalaryComponent[]
+  leaveRequests          StaffLeaveRequest[]
+  wardenOfRooms          HostelRoom[]
+  examInvigilations      ExamSchedule[]
   hostelAttendanceMarked HostelAttendance[]
 
   @@index([schoolId])
@@ -904,9 +904,66 @@ model PlatformStaffProfile {
   dateJoined       DateTime?        @map("date_joined")
   employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
 
+  // Employee profile (Nayan, 2026-12-21): the employee fills these in
+  // themselves from My profile; Super Admin sets the Employment fields
+  // (employeeCode, title = designation, department, dateJoined,
+  // employmentType) and salary. Name, mobile and email stay on User.
+  // Codes like gender/idProofType/employmentType are plain text checked in
+  // lib/platform-staff-profile.ts, not database enums.
+  dateOfBirth        DateTime? @map("date_of_birth") @db.Date
+  gender             String?
+  currentAddress     String?   @map("current_address")
+  currentCity        String?   @map("current_city")
+  currentState       String?   @map("current_state")
+  currentPin         String?   @map("current_pin")
+  permanentAddress   String?   @map("permanent_address")
+  permanentCity      String?   @map("permanent_city")
+  permanentState     String?   @map("permanent_state")
+  permanentPin       String?   @map("permanent_pin")
+  panNumber          String?   @map("pan_number")
+  idProofType        String?   @map("id_proof_type")
+  // For Aadhaar only the last 4 digits are kept; other ID numbers in full.
+  idProofNumber      String?   @map("id_proof_number")
+  employeeCode       String?   @unique @map("employee_code")
+  employmentType     String?   @map("employment_type")
+  bankAccountName    String?   @map("bank_account_name")
+  bankAccountNumber  String?   @map("bank_account_number")
+  bankIfsc           String?   @map("bank_ifsc")
+  monthlySalary      Decimal?  @map("monthly_salary") @db.Decimal(12, 2)
+  emergencyName      String?   @map("emergency_name")
+  emergencyRelation  String?   @map("emergency_relation")
+  emergencyPhone     String?   @map("emergency_phone")
+  uanNumber          String?   @map("uan_number")
+  // NOT_STARTED | DRAFT | SUBMITTED | CHANGES_REQUESTED | VERIFIED
+  profileStatus      String    @default("NOT_STARTED") @map("profile_status")
+  profileSubmittedAt DateTime? @map("profile_submitted_at")
+  profileVerifiedAt  DateTime? @map("profile_verified_at")
+  profileReviewNote  String?   @map("profile_review_note")
+
   permissions PlatformStaffPermission[]
+  documents   PlatformStaffDocument[]
 
   @@map("platform_staff_profiles")
+}
+
+// Files a platform staff member uploads to their profile (PAN card, ID
+// proof, bank proof...). Stored in the same S3 bucket as other uploads
+// (lib/storage.ts), under platform-staff/<profile id>/.
+model PlatformStaffDocument {
+  id           String               @id @default(cuid())
+  staffId      String               @map("staff_id")
+  staff        PlatformStaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  docType      String               @map("doc_type") // see STAFF_DOCUMENTS in lib/platform-staff-profile.ts
+  originalName String               @map("original_name")
+  mimeType     String               @map("mime_type")
+  sizeBytes    Int                  @map("size_bytes")
+  storagePath  String               @map("storage_path")
+  status       String               @default("TO_REVIEW") // TO_REVIEW | VERIFIED
+  uploadedAt   DateTime             @default(now()) @map("uploaded_at")
+  reviewedAt   DateTime?            @map("reviewed_at")
+
+  @@index([staffId])
+  @@map("platform_staff_documents")
 }
 
 model PlatformStaffPermission {
@@ -1073,20 +1130,20 @@ model AcademicGrade {
 }
 
 model Class {
-  id                  String        @id @default(cuid())
-  schoolId            String        @map("school_id")
-  school              School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  yearId              String        @map("year_id")
-  year                AcademicYear  @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  id                  String         @id @default(cuid())
+  schoolId            String         @map("school_id")
+  school              School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  yearId              String         @map("year_id")
+  year                AcademicYear   @relation(fields: [yearId], references: [id], onDelete: Cascade)
   grade               String // e.g. "6"
   academicGradeId     String?        @map("academic_grade_id")
   academicGrade       AcademicGrade? @relation(fields: [academicGradeId], references: [id], onDelete: SetNull)
   section             String // e.g. "B"
-  classTeacherStaffId String?       @map("class_teacher_staff_id")
-  classTeacher        StaffProfile? @relation("ClassTeacher", fields: [classTeacherStaffId], references: [id])
-  maxStrength         Int?          @map("max_strength") // null = no configured cap, no breach warning shown
-  board               String?       // curriculum/board this class follows, e.g. "CBSE", "ICSE", "State Board" — schools can mix boards across grades
-  rteQuotaSeats       Int?          @map("rte_quota_seats") // RTE Act 25% reservation seats configured for this section — see requireFeature("compliance.udise")
+  classTeacherStaffId String?        @map("class_teacher_staff_id")
+  classTeacher        StaffProfile?  @relation("ClassTeacher", fields: [classTeacherStaffId], references: [id])
+  maxStrength         Int?           @map("max_strength") // null = no configured cap, no breach warning shown
+  board               String? // curriculum/board this class follows, e.g. "CBSE", "ICSE", "State Board" — schools can mix boards across grades
+  rteQuotaSeats       Int?           @map("rte_quota_seats") // RTE Act 25% reservation seats configured for this section — see requireFeature("compliance.udise")
 
   students         Student[]
   exams            Exam[]
@@ -1130,7 +1187,7 @@ model Subject {
   school     School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   name       String // e.g. "Mathematics"
   isElective Boolean @default(false) @map("is_elective")
-  credits    Int?    // credit/weightage value, school-defined units
+  credits    Int? // credit/weightage value, school-defined units
 
   examSubjects     ExamSubject[]
   homework         Homework[]
@@ -1146,13 +1203,13 @@ model Subject {
 // TimetableSlot, which only ties subject+staff+class together per specific
 // day/period. This is admin bookkeeping, not a schedule.
 model ClassSubjectTeacher {
-  id        String       @id @default(cuid())
-  schoolId  String       @map("school_id")
-  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classId   String       @map("class_id")
-  class     Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subjectId String       @map("subject_id")
-  subject   Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  id        String        @id @default(cuid())
+  schoolId  String        @map("school_id")
+  school    School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classId   String        @map("class_id")
+  class     Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId String        @map("subject_id")
+  subject   Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   // Optional: a subject can be marked as taught in a class before a
   // teacher is chosen. Restrict kept explicit so making the column nullable
   // doesn't flip Prisma's default to SET NULL.
@@ -1219,13 +1276,13 @@ model Student {
   // --- "SIS depth" fields — all optional/additive, gated behind the
   // students.medicalInfo / students.priorSchool feature flags in the UI;
   // storing them costs nothing for schools that don't use them. ---
-  address             String?   @db.Text
-  bloodGroup          String?   @map("blood_group") // e.g. "O+"
-  medicalNotes        String?   @map("medical_notes") @db.Text // allergies/conditions, free text
-  previousSchoolName  String?   @map("previous_school_name")
-  previousTcNo        String?   @map("previous_tc_no")
-  previousTcDate      DateTime? @map("previous_tc_date")
-  priorPerformanceNote String?  @map("prior_performance_note") @db.Text
+  address              String?   @db.Text
+  bloodGroup           String?   @map("blood_group") // e.g. "O+"
+  medicalNotes         String?   @map("medical_notes") @db.Text // allergies/conditions, free text
+  previousSchoolName   String?   @map("previous_school_name")
+  previousTcNo         String?   @map("previous_tc_no")
+  previousTcDate       DateTime? @map("previous_tc_date")
+  priorPerformanceNote String?   @map("prior_performance_note") @db.Text
 
   // Indian school record fields (QA BUG-06). All optional so existing
   // records stay valid; validated in lib/student-fields.ts.
@@ -1273,30 +1330,30 @@ model Student {
   identificationMark1    String? @map("identification_mark_1")
   identificationMark2    String? @map("identification_mark_2")
 
-  parentLinks         StudentParentLink[]
-  attendance          Attendance[]
-  marks               Mark[]
-  homeworkSubmissions HomeworkSubmission[]
-  feeInstalments      FeeInstalment[]
-  feePayments         FeePayment[]
-  transportAssignment StudentTransportAssignment?
-  transportAttendance TransportAttendance[]
-  hostelAllocations   HostelAllocation[]
-  libraryCirculations LibraryCirculation[]
-  certificatesIssued  CertificateIssued[]
-  admissionEnquiry    AdmissionEnquiry?
-  emergencyContacts   StudentEmergencyContact[]
-  documents           PersonDocument[]
-  leaveRequests       StudentLeaveRequest[]
-  examSeatings        ExamSeating[]
-  feeDiscounts        FeeDiscount[]
-  feeAdjustments      FeeAdjustment[]
-  hostelVisitorLogs   HostelVisitorLog[]
+  parentLinks          StudentParentLink[]
+  attendance           Attendance[]
+  marks                Mark[]
+  homeworkSubmissions  HomeworkSubmission[]
+  feeInstalments       FeeInstalment[]
+  feePayments          FeePayment[]
+  transportAssignment  StudentTransportAssignment?
+  transportAttendance  TransportAttendance[]
+  hostelAllocations    HostelAllocation[]
+  libraryCirculations  LibraryCirculation[]
+  certificatesIssued   CertificateIssued[]
+  admissionEnquiry     AdmissionEnquiry?
+  emergencyContacts    StudentEmergencyContact[]
+  documents            PersonDocument[]
+  leaveRequests        StudentLeaveRequest[]
+  examSeatings         ExamSeating[]
+  feeDiscounts         FeeDiscount[]
+  feeAdjustments       FeeAdjustment[]
+  hostelVisitorLogs    HostelVisitorLog[]
   hostelOutingRequests HostelOutingRequest[]
-  hostelAttendance    HostelAttendance[]
-  laundryTickets      LaundryTicket[]
-  enrollments         Enrollment[]
-  examResults         StudentResult[]
+  hostelAttendance     HostelAttendance[]
+  laundryTickets       LaundryTicket[]
+  enrollments          Enrollment[]
+  examResults          StudentResult[]
 
   // Architecture V1, Milestone 4 (item 59): admission numbers are unique
   // per school, not per (admissionNo, classId) — a school-wide identifier
@@ -1483,11 +1540,11 @@ enum StaffLeaveRequestStatus {
 // deliberately no carry-forward/encashment (out of scope, per the
 // project's own "don't over-engineer" instinct elsewhere in this file).
 model StaffLeaveType {
-  id           String @id @default(cuid())
-  schoolId     String @map("school_id")
-  school       School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  name         String // e.g. "Casual Leave", "Sick Leave", "Earned Leave"
-  annualQuota  Int    @map("annual_quota")
+  id          String @id @default(cuid())
+  schoolId    String @map("school_id")
+  school      School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name        String // e.g. "Casual Leave", "Sick Leave", "Earned Leave"
+  annualQuota Int    @map("annual_quota")
 
   requests StaffLeaveRequest[]
 
@@ -1496,20 +1553,20 @@ model StaffLeaveType {
 }
 
 model StaffLeaveRequest {
-  id             String                  @id @default(cuid())
-  schoolId       String                  @map("school_id")
-  school         School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  staffId        String                  @map("staff_id")
-  staff          StaffProfile            @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  leaveTypeId    String                  @map("leave_type_id")
-  leaveType      StaffLeaveType          @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
-  dateFrom       DateTime                @map("date_from") @db.Date
-  dateTo         DateTime                @map("date_to") @db.Date
-  reason         String                  @db.Text
-  status         StaffLeaveRequestStatus @default(PENDING)
-  requestedAt    DateTime                @default(now()) @map("requested_at")
-  approvedByStaffId String?              @map("approved_by_staff_id") // the approving admin's own StaffProfile, when the approver happens to have one; a School Admin login often doesn't, so this may stay null even on an approved request
-  actionAt       DateTime?               @map("action_at")
+  id                String                  @id @default(cuid())
+  schoolId          String                  @map("school_id")
+  school            School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId           String                  @map("staff_id")
+  staff             StaffProfile            @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  leaveTypeId       String                  @map("leave_type_id")
+  leaveType         StaffLeaveType          @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  dateFrom          DateTime                @map("date_from") @db.Date
+  dateTo            DateTime                @map("date_to") @db.Date
+  reason            String                  @db.Text
+  status            StaffLeaveRequestStatus @default(PENDING)
+  requestedAt       DateTime                @default(now()) @map("requested_at")
+  approvedByStaffId String?                 @map("approved_by_staff_id") // the approving admin's own StaffProfile, when the approver happens to have one; a School Admin login often doesn't, so this may stay null even on an approved request
+  actionAt          DateTime?               @map("action_at")
 
   @@index([schoolId])
   @@index([staffId])
@@ -1517,14 +1574,14 @@ model StaffLeaveRequest {
 }
 
 model StaffAttendance {
-  id       String           @id @default(cuid())
-  schoolId String           @map("school_id")
-  school   School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  staffId  String           @map("staff_id")
-  staff    StaffProfile     @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  date     DateTime         @db.Date
-  status   AttendanceStatus
-  checkInTime String?       @map("check_in_time") // "HH:MM", optional — compared against StaffProfile.shiftStart for a late-arrival flag, display-only
+  id          String           @id @default(cuid())
+  schoolId    String           @map("school_id")
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId     String           @map("staff_id")
+  staff       StaffProfile     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date        DateTime         @db.Date
+  status      AttendanceStatus
+  checkInTime String?          @map("check_in_time") // "HH:MM", optional — compared against StaffProfile.shiftStart for a late-arrival flag, display-only
 
   @@unique([staffId, date])
   @@index([schoolId])
@@ -1532,17 +1589,17 @@ model StaffAttendance {
 }
 
 model Exam {
-  id        String       @id @default(cuid())
-  schoolId  String       @map("school_id")
-  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  yearId    String       @map("year_id")
-  year      AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
-  classId   String       @map("class_id")
-  class     Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
-  name      String // e.g. "Mid-Term", "Unit Test 1"
-  startDate DateTime     @map("start_date")
-  endDate   DateTime     @map("end_date")
-  resultReleaseAt DateTime? @map("result_release_at") // parents can't see this exam's marks before this instant — null = visible as soon as entered (today's behavior)
+  id              String       @id @default(cuid())
+  schoolId        String       @map("school_id")
+  school          School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  yearId          String       @map("year_id")
+  year            AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  classId         String       @map("class_id")
+  class           Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name            String // e.g. "Mid-Term", "Unit Test 1"
+  startDate       DateTime     @map("start_date")
+  endDate         DateTime     @map("end_date")
+  resultReleaseAt DateTime?    @map("result_release_at") // parents can't see this exam's marks before this instant — null = visible as soon as entered (today's behavior)
 
   // Every newly scheduled or edited exam starts/reverts to PENDING,
   // regardless of who schedules it — School Admin included — and needs an
@@ -1623,23 +1680,23 @@ enum ExamResultStatus {
 }
 
 model StudentResult {
-  id         String   @id @default(cuid())
-  schoolId   String   @map("school_id")
-  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  examId     String   @map("exam_id")
-  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
-  studentId  String   @map("student_id")
-  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  totalMarks Decimal  @map("total_marks") @db.Decimal(8, 2)
-  maxMarks   Decimal  @map("max_marks") @db.Decimal(8, 2)
-  percentage Decimal  @db.Decimal(5, 2)
-  grade      String?
+  id           String            @id @default(cuid())
+  schoolId     String            @map("school_id")
+  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  examId       String            @map("exam_id")
+  exam         Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId    String            @map("student_id")
+  student      Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  totalMarks   Decimal           @map("total_marks") @db.Decimal(8, 2)
+  maxMarks     Decimal           @map("max_marks") @db.Decimal(8, 2)
+  percentage   Decimal           @db.Decimal(5, 2)
+  grade        String?
   // Null when no subject in this exam has a passMarks configured — pass/
   // fail isn't applicable to that exam at all. FAIL if any subject with a
   // configured pass mark was scored below it, or marked absent.
   resultStatus ExamResultStatus? @map("result_status")
-  rank       Int?
-  computedAt DateTime @default(now()) @map("computed_at")
+  rank         Int?
+  computedAt   DateTime          @default(now()) @map("computed_at")
 
   @@unique([examId, studentId])
   @@index([schoolId])
@@ -1692,21 +1749,21 @@ model Mark {
 }
 
 model Homework {
-  id          String       @id @default(cuid())
-  schoolId    String       @map("school_id")
-  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classId     String       @map("class_id")
-  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subjectId   String       @map("subject_id")
-  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  staffId     String       @map("staff_id")
-  staff       StaffProfile @relation(fields: [staffId], references: [id])
-  title       String
-  description String?
-  dueDate     DateTime     @map("due_date")
-  maxMarks    Int          @default(10) @map("max_marks")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  attachmentPath String?   @map("attachment_path") // the assignment's own file, set by the teacher
+  id             String       @id @default(cuid())
+  schoolId       String       @map("school_id")
+  school         School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classId        String       @map("class_id")
+  class          Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId      String       @map("subject_id")
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  staffId        String       @map("staff_id")
+  staff          StaffProfile @relation(fields: [staffId], references: [id])
+  title          String
+  description    String?
+  dueDate        DateTime     @map("due_date")
+  maxMarks       Int          @default(10) @map("max_marks")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  attachmentPath String?      @map("attachment_path") // the assignment's own file, set by the teacher
 
   submissions HomeworkSubmission[]
 
@@ -1722,17 +1779,17 @@ enum SubmissionStatus {
 }
 
 model HomeworkSubmission {
-  id           String           @id @default(cuid())
-  schoolId     String           @map("school_id")
-  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  assignmentId String           @map("assignment_id")
-  assignment   Homework         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  studentId    String           @map("student_id")
-  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  status       SubmissionStatus @default(PENDING)
-  submittedOn  DateTime?        @map("submitted_on")
-  score        Decimal?         @db.Decimal(5, 2) // out of 10 — set once a teacher grades the submission
-  attachmentPath String?        @map("attachment_path") // uploaded by the parent on the student's behalf — there's no student login in this app
+  id             String           @id @default(cuid())
+  schoolId       String           @map("school_id")
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  assignmentId   String           @map("assignment_id")
+  assignment     Homework         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId      String           @map("student_id")
+  student        Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status         SubmissionStatus @default(PENDING)
+  submittedOn    DateTime?        @map("submitted_on")
+  score          Decimal?         @db.Decimal(5, 2) // out of 10 — set once a teacher grades the submission
+  attachmentPath String?          @map("attachment_path") // uploaded by the parent on the student's behalf — there's no student login in this app
 
   @@unique([assignmentId, studentId])
   @@index([schoolId])
@@ -1922,16 +1979,16 @@ enum DiscountValueType {
 // fee schedule stays a single source of truth; a discount is a per-student
 // deduction layered on top of it).
 model FeeDiscount {
-  id           String            @id @default(cuid())
-  schoolId     String            @map("school_id")
-  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  studentId    String            @map("student_id")
-  student      Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  kind         DiscountKind
-  valueType    DiscountValueType @map("value_type")
-  value        Decimal           @db.Decimal(10, 2) // a percent (0-100) or a flat rupee amount, per valueType
-  note         String?
-  createdAt    DateTime          @default(now()) @map("created_at")
+  id        String            @id @default(cuid())
+  schoolId  String            @map("school_id")
+  school    School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId String            @map("student_id")
+  student   Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  kind      DiscountKind
+  valueType DiscountValueType @map("value_type")
+  value     Decimal           @db.Decimal(10, 2) // a percent (0-100) or a flat rupee amount, per valueType
+  note      String?
+  createdAt DateTime          @default(now()) @map("created_at")
 
   @@index([schoolId])
   @@index([studentId])
@@ -2012,29 +2069,29 @@ enum TxnApprovalStatus {
 }
 
 model AccountsTransaction {
-  id             String            @id @default(cuid())
-  schoolId       String            @map("school_id")
-  school         School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  date           DateTime          @db.Date
-  description    String
-  category       String?
-  source         TxnSource         @default(MANUAL)
-  type           TxnType
-  amount         Decimal           @db.Decimal(12, 2)
-  accountHeadId  String?           @map("account_head_id") // optional structured tagging on top of the free-text `category` above — category stays as-is
-  accountHead    SchoolAccountHead? @relation(fields: [accountHeadId], references: [id])
+  id            String             @id @default(cuid())
+  schoolId      String             @map("school_id")
+  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  date          DateTime           @db.Date
+  description   String
+  category      String?
+  source        TxnSource          @default(MANUAL)
+  type          TxnType
+  amount        Decimal            @db.Decimal(12, 2)
+  accountHeadId String?            @map("account_head_id") // optional structured tagging on top of the free-text `category` above — category stays as-is
+  accountHead   SchoolAccountHead? @relation(fields: [accountHeadId], references: [id])
 
   // The payroll run this row was auto-posted from, when source is
   // AUTO_PAYROLL — unique so a re-run of the same staff/month upserts this
   // same row (by payrollRunId) instead of creating a second one. Null for
   // every other source, including manual rows and other AUTO_* sources.
-  payrollRunId   String?           @unique @map("payroll_run_id")
-  payrollRun     PayrollRun?       @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  payrollRunId        String?            @unique @map("payroll_run_id")
+  payrollRun          PayrollRun?        @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
   // Set for the ledger row of a payroll adjustment (QA BUG-09): a
   // correction to a month's pay is its own entry, never a second run.
   payrollAdjustmentId String?            @unique @map("payroll_adjustment_id")
   payrollAdjustment   PayrollAdjustment? @relation(fields: [payrollAdjustmentId], references: [id], onDelete: Cascade)
-  approvalStatus TxnApprovalStatus @default(NONE) @map("approval_status") // PENDING rows are excluded from every balance/report computation until approved — see requireFeature("accounts.approvals")
+  approvalStatus      TxnApprovalStatus  @default(NONE) @map("approval_status") // PENDING rows are excluded from every balance/report computation until approved — see requireFeature("accounts.approvals")
 
   @@index([schoolId])
   @@map("accounts_transactions")
@@ -2129,13 +2186,13 @@ model PayrollRun {
 // A staff member's standing salary structure — the template
 // runStructuredPayroll reads from each month, not a per-run snapshot.
 model SalaryComponent {
-  id        String       @id @default(cuid())
-  schoolId  String       @map("school_id")
-  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  staffId   String       @map("staff_id")
-  staff     StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  name      String // e.g. "Basic", "HRA", "Conveyance Allowance"
-  amount    Decimal      @db.Decimal(12, 2)
+  id       String       @id @default(cuid())
+  schoolId String       @map("school_id")
+  school   School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId  String       @map("staff_id")
+  staff    StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  name     String // e.g. "Basic", "HRA", "Conveyance Allowance"
+  amount   Decimal      @db.Decimal(12, 2)
 
   @@index([schoolId])
   @@index([staffId])
@@ -2175,68 +2232,68 @@ model AdmissionEnquiry {
   // to Application (Enquiry-stage fields above are prefilled into these
   // where they overlap: applicantName, parentContact, classApplied). All
   // optional — this is a form to fill progressively, not a hard gate.
-  parentName             String? @map("parent_name") // Enquiry-stage "Parent name" quick-capture, before the fuller father/mother/guardian breakdown below
-  address                String? @map("address") @db.Text // Enquiry-stage quick-capture address, before the fuller permanent/current split below
-  enquirySource          String? @map("enquiry_source") // e.g. "Walk-in", "Referral", "Website", "Phone" — free text, school-defined
-  followUpDate           DateTime? @map("follow_up_date")
-  notes                  String? @map("notes") @db.Text
-  rejectionReason        String? @map("rejection_reason")
+  parentName      String?   @map("parent_name") // Enquiry-stage "Parent name" quick-capture, before the fuller father/mother/guardian breakdown below
+  address         String?   @map("address") @db.Text // Enquiry-stage quick-capture address, before the fuller permanent/current split below
+  enquirySource   String?   @map("enquiry_source") // e.g. "Walk-in", "Referral", "Website", "Phone" — free text, school-defined
+  followUpDate    DateTime? @map("follow_up_date")
+  notes           String?   @map("notes") @db.Text
+  rejectionReason String?   @map("rejection_reason")
 
-  photoPath              String?   @map("photo_path")
-  dob                    DateTime?
-  gender                 Gender?
-  bloodGroup             String?   @map("blood_group")
-  nationality            String?
-  caste                  String?
-  religionCategory       String?   @map("religion_category") // General/OBC/SC/ST/EWS
-  motherTongue           String?   @map("mother_tongue")
-  studentAadhaarNumber   String?   @map("student_aadhaar_number")
+  photoPath            String?   @map("photo_path")
+  dob                  DateTime?
+  gender               Gender?
+  bloodGroup           String?   @map("blood_group")
+  nationality          String?
+  caste                String?
+  religionCategory     String?   @map("religion_category") // General/OBC/SC/ST/EWS
+  motherTongue         String?   @map("mother_tongue")
+  studentAadhaarNumber String?   @map("student_aadhaar_number")
 
-  fatherName             String?   @map("father_name")
-  motherName             String?   @map("mother_name")
-  guardianName           String?   @map("guardian_name")
-  fatherOccupation       String?   @map("father_occupation")
-  motherOccupation       String?   @map("mother_occupation")
-  contactNumber2         String?   @map("contact_number_2")
-  annualIncome           String?   @map("annual_income")
-  email                  String?
-  parentAadhaarNumber    String?   @map("parent_aadhaar_number")
+  fatherName          String? @map("father_name")
+  motherName          String? @map("mother_name")
+  guardianName        String? @map("guardian_name")
+  fatherOccupation    String? @map("father_occupation")
+  motherOccupation    String? @map("mother_occupation")
+  contactNumber2      String? @map("contact_number_2")
+  annualIncome        String? @map("annual_income")
+  email               String?
+  parentAadhaarNumber String? @map("parent_aadhaar_number")
 
-  permanentAddress       String?   @map("permanent_address") @db.Text
-  currentAddress         String?   @map("current_address") @db.Text
-  pincode                String?
+  permanentAddress String? @map("permanent_address") @db.Text
+  currentAddress   String? @map("current_address") @db.Text
+  pincode          String?
 
-  allergiesConditions    String?   @map("allergies_conditions") @db.Text
-  emergencyContactName   String?   @map("emergency_contact_name")
-  emergencyContactNumber String?   @map("emergency_contact_number")
-  familyDoctorContact    String?   @map("family_doctor_contact")
+  allergiesConditions    String? @map("allergies_conditions") @db.Text
+  emergencyContactName   String? @map("emergency_contact_name")
+  emergencyContactNumber String? @map("emergency_contact_number")
+  familyDoctorContact    String? @map("family_doctor_contact")
 
-  udiseNumber            String?   @map("udise_number")
-  penNumber              String?   @map("pen_number")
+  udiseNumber String? @map("udise_number")
+  penNumber   String? @map("pen_number")
 
   // Sectioned admission form (Nayan 2026-12-21), same keys as on Student. All optional.
-  firstName              String? @map("first_name")
-  lastName               String? @map("last_name")
-  nativeState            String? @map("native_state")
-  religion               String? @map("religion")
-  subCaste               String? @map("sub_caste")
-  fatherMobile           String? @map("father_mobile")
-  fatherEmail            String? @map("father_email")
-  fatherAadhaar          String? @map("father_aadhaar")
-  motherMobile           String? @map("mother_mobile")
-  motherEmail            String? @map("mother_email")
-  motherAadhaar          String? @map("mother_aadhaar")
-  addressLine1           String? @map("address_line_1")
-  addressLine2           String? @map("address_line_2")
-  village                String? @map("village")
-  mandal                 String? @map("mandal")
-  district               String? @map("district")
-  addressState           String? @map("address_state")
-  country                String? @map("country")
-  allergies              String? @map("allergies") @db.Text
-  medicalConditions      String? @map("medical_conditions") @db.Text
-  identificationMark1    String? @map("identification_mark_1")
-  identificationMark2    String? @map("identification_mark_2")
+  firstName           String? @map("first_name")
+  lastName            String? @map("last_name")
+  nativeState         String? @map("native_state")
+  religion            String? @map("religion")
+  subCaste            String? @map("sub_caste")
+  fatherMobile        String? @map("father_mobile")
+  fatherEmail         String? @map("father_email")
+  fatherAadhaar       String? @map("father_aadhaar")
+  motherMobile        String? @map("mother_mobile")
+  motherEmail         String? @map("mother_email")
+  motherAadhaar       String? @map("mother_aadhaar")
+  addressLine1        String? @map("address_line_1")
+  addressLine2        String? @map("address_line_2")
+  village             String? @map("village")
+  mandal              String? @map("mandal")
+  district            String? @map("district")
+  addressState        String? @map("address_state")
+  country             String? @map("country")
+  allergies           String? @map("allergies") @db.Text
+  medicalConditions   String? @map("medical_conditions") @db.Text
+  identificationMark1 String? @map("identification_mark_1")
+  identificationMark2 String? @map("identification_mark_2")
 
   // --- Admit approval workflow: clicking "Admit" on a filled-in
   // Application sets PENDING (flagged for the School Admin); approving
@@ -2244,8 +2301,8 @@ model AdmissionEnquiry {
   // opening FeeAdjustment) and sets stage ADMITTED; rejecting sets
   // REJECTED and leaves it in Applications for correction/resubmission.
   approvalStatus         AdmissionApprovalStatus @default(NONE) @map("approval_status")
-  submittedForApprovalAt DateTime? @map("submitted_for_approval_at")
-  approvalActionAt       DateTime? @map("approval_action_at")
+  submittedForApprovalAt DateTime?               @map("submitted_for_approval_at")
+  approvalActionAt       DateTime?               @map("approval_action_at")
 
   @@index([schoolId])
   @@map("admission_enquiries")
@@ -2400,20 +2457,20 @@ model StudentTransportAssignment {
 }
 
 model HostelRoom {
-  id             String        @id @default(cuid())
-  schoolId       String        @map("school_id")
-  school         School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  roomNo         String        @map("room_no")
-  roomSize       String?       @map("room_size") // free text, e.g. "12ft x 10ft" or "150 sq ft" — schools describe this differently, not worth forcing a single unit
-  capacity       Int
-  roomType       String?       @map("room_type") // e.g. "Dormitory", "Double", "Single"
-  wardenStaffId  String?       @map("warden_staff_id")
-  warden         StaffProfile? @relation(fields: [wardenStaffId], references: [id], onDelete: SetNull)
+  id            String        @id @default(cuid())
+  schoolId      String        @map("school_id")
+  school        School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  roomNo        String        @map("room_no")
+  roomSize      String?       @map("room_size") // free text, e.g. "12ft x 10ft" or "150 sq ft" — schools describe this differently, not worth forcing a single unit
+  capacity      Int
+  roomType      String?       @map("room_type") // e.g. "Dormitory", "Double", "Single"
+  wardenStaffId String?       @map("warden_staff_id")
+  warden        StaffProfile? @relation(fields: [wardenStaffId], references: [id], onDelete: SetNull)
 
-  allocations      HostelAllocation[]
-  facilities       HostelFacility[]
-  maintenanceLogs  HostelMaintenanceLog[]
-  beds             HostelBed[]
+  allocations     HostelAllocation[]
+  facilities      HostelFacility[]
+  maintenanceLogs HostelMaintenanceLog[]
+  beds            HostelBed[]
 
   @@index([schoolId])
   @@map("hostel_rooms")
@@ -2424,12 +2481,12 @@ model HostelRoom {
 // room gets backfilled with exactly `capacity` beds; updateRoomDetails
 // keeps bed count in sync when capacity changes (see actions.ts).
 model HostelBed {
-  id       String      @id @default(cuid())
-  schoolId String      @map("school_id")
-  school   School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  roomId   String      @map("room_id")
-  room     HostelRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  bedNo    String      @map("bed_no") // e.g. "1", "A" — free text, same convention as roomNo
+  id       String     @id @default(cuid())
+  schoolId String     @map("school_id")
+  school   School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  roomId   String     @map("room_id")
+  room     HostelRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  bedNo    String     @map("bed_no") // e.g. "1", "A" — free text, same convention as roomNo
 
   allocation HostelAllocation?
 
@@ -2494,10 +2551,10 @@ enum MealType {
 // One row per day+meal — a school edits it in place rather than
 // re-creating a whole week's schedule each time.
 model HostelMessMenu {
-  id       String   @id @default(cuid())
-  schoolId String   @map("school_id")
-  school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  dayOfWeek Int     @map("day_of_week") // 0 = Sunday .. 6 = Saturday, matches JS Date#getDay()
+  id        String   @id @default(cuid())
+  schoolId  String   @map("school_id")
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  dayOfWeek Int      @map("day_of_week") // 0 = Sunday .. 6 = Saturday, matches JS Date#getDay()
   mealType  MealType @map("meal_type")
   menuText  String   @map("menu_text") @db.Text
 
@@ -2537,15 +2594,15 @@ enum HostelOutingStatus {
 // admin), since an outing is a hostel-operations concern, not an
 // attendance record; approving one does not touch Attendance at all.
 model HostelOutingRequest {
-  id         String              @id @default(cuid())
-  schoolId   String              @map("school_id")
-  school     School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  studentId  String              @map("student_id")
-  student    Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  reason     String
-  dateFrom   DateTime            @map("date_from")
-  dateTo     DateTime            @map("date_to")
-  status     HostelOutingStatus  @default(PENDING)
+  id          String             @id @default(cuid())
+  schoolId    String             @map("school_id")
+  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId   String             @map("student_id")
+  student     Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reason      String
+  dateFrom    DateTime           @map("date_from")
+  dateTo      DateTime           @map("date_to")
+  status      HostelOutingStatus @default(PENDING)
   requestedAt DateTime           @default(now()) @map("requested_at")
   actionAt    DateTime?          @map("action_at")
 
@@ -2621,17 +2678,17 @@ enum HostelLogStatus {
 // same "polymorphic optional FK" shape as PersonDocument's student/staff/
 // vehicle split.
 model HostelMaintenanceLog {
-  id          String           @id @default(cuid())
-  schoolId    String           @map("school_id")
-  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  roomId      String?          @map("room_id")
-  room        HostelRoom?      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  facilityId  String?          @map("facility_id")
-  facility    HostelFacility?  @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  id          String          @id @default(cuid())
+  schoolId    String          @map("school_id")
+  school      School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  roomId      String?         @map("room_id")
+  room        HostelRoom?     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  facilityId  String?         @map("facility_id")
+  facility    HostelFacility? @relation(fields: [facilityId], references: [id], onDelete: Cascade)
   type        HostelLogType
-  date        DateTime         @db.Date
-  description String           @db.Text
-  status      HostelLogStatus  @default(PENDING)
+  date        DateTime        @db.Date
+  description String          @db.Text
+  status      HostelLogStatus @default(PENDING)
 
   @@index([schoolId])
   @@index([roomId])
@@ -2687,15 +2744,15 @@ model LaundryItem {
 }
 
 model LibraryBook {
-  id              String  @id @default(cuid())
-  schoolId        String  @map("school_id")
-  school          School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  schoolId        String    @map("school_id")
+  school          School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   title           String
   author          String?
-  accessionNo     String  @map("accession_no")
+  accessionNo     String    @map("accession_no")
   category        String?
-  copiesTotal     Int     @map("copies_total")
-  copiesAvailable Int     @map("copies_available")
+  copiesTotal     Int       @map("copies_total")
+  copiesAvailable Int       @map("copies_available")
   isbn            String? // used for barcode/QR generation (via /api/qrcode) and the optional Open Library lookup
   deletedAt       DateTime? @map("deleted_at") // soft delete — a hard delete cascaded LibraryCirculation, wiping issue history for copies that had already been returned, not just blocking active loans
 
@@ -2755,7 +2812,7 @@ model InventoryAsset {
   serialNo        String?     @map("serial_no")
   location        String?
   purchaseDate    DateTime    @map("purchase_date")
-  purchaseCost    Decimal     @db.Decimal(12, 2) @map("purchase_cost")
+  purchaseCost    Decimal     @map("purchase_cost") @db.Decimal(12, 2)
   usefulLifeYears Int         @map("useful_life_years")
   status          AssetStatus @default(IN_USE)
   notes           String?     @db.Text
@@ -2765,17 +2822,17 @@ model InventoryAsset {
 }
 
 model InventoryConsumable {
-  id              String   @id @default(cuid())
-  schoolId        String   @map("school_id")
-  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  name            String
-  category        String?
-  unit            String // e.g. "pcs", "box", "litre"
-  quantityOnHand  Decimal  @default(0) @db.Decimal(12, 2) @map("quantity_on_hand") // a cached running total — see InventoryStockMovement for the audit trail, same copiesAvailable-on-LibraryBook pattern
-  reorderLevel    Decimal? @db.Decimal(12, 2) @map("reorder_level") // null = no reorder alert configured for this item
+  id             String   @id @default(cuid())
+  schoolId       String   @map("school_id")
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name           String
+  category       String?
+  unit           String // e.g. "pcs", "box", "litre"
+  quantityOnHand Decimal  @default(0) @map("quantity_on_hand") @db.Decimal(12, 2) // a cached running total — see InventoryStockMovement for the audit trail, same copiesAvailable-on-LibraryBook pattern
+  reorderLevel   Decimal? @map("reorder_level") @db.Decimal(12, 2) // null = no reorder alert configured for this item
 
-  movements       InventoryStockMovement[]
-  purchaseOrders  PurchaseOrder[]
+  movements      InventoryStockMovement[]
+  purchaseOrders PurchaseOrder[]
 
   @@index([schoolId])
   @@map("inventory_consumables")
@@ -2806,15 +2863,15 @@ model InventoryStockMovement {
 // platform-level Vendor model (Vidya Yati's own bookkeeping, Super Admin
 // only, no schoolId).
 model SchoolVendor {
-  id          String   @id @default(cuid())
-  schoolId    String   @map("school_id")
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  id          String  @id @default(cuid())
+  schoolId    String  @map("school_id")
+  school      School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   name        String
   category    String?
-  contactName String?  @map("contact_name")
+  contactName String? @map("contact_name")
   phone       String?
   email       String?
-  isActive    Boolean  @default(true) @map("is_active")
+  isActive    Boolean @default(true) @map("is_active")
 
   purchaseOrders PurchaseOrder[]
 
@@ -2835,21 +2892,21 @@ enum PurchaseOrderStatus {
 // consumable — auto-increments that consumable's stock with a matching
 // InventoryStockMovement, so nothing needs re-entering by hand.
 model PurchaseOrder {
-  id             String              @id @default(cuid())
-  schoolId       String              @map("school_id")
-  school         School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  poNumber       String              @map("po_number")
-  vendorId       String              @map("vendor_id")
-  vendor         SchoolVendor        @relation(fields: [vendorId], references: [id])
-  consumableId   String?             @map("consumable_id") // optional link — set when the PO is for restocking a tracked consumable
-  consumable     InventoryConsumable? @relation(fields: [consumableId], references: [id])
-  itemDescription String             @map("item_description")
-  quantity       Decimal             @db.Decimal(12, 2)
-  unitCost       Decimal             @db.Decimal(12, 2) @map("unit_cost")
-  status         PurchaseOrderStatus @default(DRAFT)
-  orderDate      DateTime            @map("order_date")
-  receivedDate   DateTime?           @map("received_date")
-  notes          String?             @db.Text
+  id              String               @id @default(cuid())
+  schoolId        String               @map("school_id")
+  school          School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  poNumber        String               @map("po_number")
+  vendorId        String               @map("vendor_id")
+  vendor          SchoolVendor         @relation(fields: [vendorId], references: [id])
+  consumableId    String?              @map("consumable_id") // optional link — set when the PO is for restocking a tracked consumable
+  consumable      InventoryConsumable? @relation(fields: [consumableId], references: [id])
+  itemDescription String               @map("item_description")
+  quantity        Decimal              @db.Decimal(12, 2)
+  unitCost        Decimal              @map("unit_cost") @db.Decimal(12, 2)
+  status          PurchaseOrderStatus  @default(DRAFT)
+  orderDate       DateTime             @map("order_date")
+  receivedDate    DateTime?            @map("received_date")
+  notes           String?              @db.Text
 
   @@index([schoolId])
   @@index([vendorId])
@@ -2864,15 +2921,15 @@ model PurchaseOrder {
 // it onto InventorySaleItem.unitPrice so a later price change never
 // rewrites the historical record of what a past sale actually charged.
 model InventoryStockItem {
-  id             String   @id @default(cuid())
-  schoolId       String   @map("school_id")
-  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  id             String  @id @default(cuid())
+  schoolId       String  @map("school_id")
+  school         School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   name           String
-  itemType       String?  @map("item_type") // free text, e.g. "Stationery", "Uniform", "Book"
-  itemCode       String?  @map("item_code") // SKU / barcode text, optional
-  costPrice      Decimal  @db.Decimal(12, 2) @map("cost_price")
-  sellPrice      Decimal  @db.Decimal(12, 2) @map("sell_price")
-  quantityOnHand Decimal  @default(0) @db.Decimal(12, 2) @map("quantity_on_hand") // cached running total — see InventoryStockItemMovement for the audit trail, same pattern as InventoryConsumable.quantityOnHand
+  itemType       String? @map("item_type") // free text, e.g. "Stationery", "Uniform", "Book"
+  itemCode       String? @map("item_code") // SKU / barcode text, optional
+  costPrice      Decimal @map("cost_price") @db.Decimal(12, 2)
+  sellPrice      Decimal @map("sell_price") @db.Decimal(12, 2)
+  quantityOnHand Decimal @default(0) @map("quantity_on_hand") @db.Decimal(12, 2) // cached running total — see InventoryStockItemMovement for the audit trail, same pattern as InventoryConsumable.quantityOnHand
 
   movements InventoryStockItemMovement[]
   saleLines InventorySaleItem[]
@@ -2885,15 +2942,15 @@ model InventoryStockItem {
 // StockItem instead of a Consumable — a sale writes its own OUT rows here
 // (see createSale), so this doubles as the stock item's full audit trail.
 model InventoryStockItemMovement {
-  id          String              @id @default(cuid())
-  schoolId    String              @map("school_id")
-  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  stockItemId String              @map("stock_item_id")
-  stockItem   InventoryStockItem  @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  id          String             @id @default(cuid())
+  schoolId    String             @map("school_id")
+  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  stockItemId String             @map("stock_item_id")
+  stockItem   InventoryStockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
   type        StockMovementType
-  quantity    Decimal             @db.Decimal(12, 2)
+  quantity    Decimal            @db.Decimal(12, 2)
   note        String?
-  date        DateTime            @default(now())
+  date        DateTime           @default(now())
 
   @@index([schoolId])
   @@index([stockItemId])
@@ -2909,7 +2966,7 @@ model InventorySale {
   schoolId     String   @map("school_id")
   school       School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   consumerName String   @map("consumer_name")
-  totalAmount  Decimal  @db.Decimal(12, 2) @map("total_amount")
+  totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
   soldAt       DateTime @default(now()) @map("sold_at")
 
   items InventorySaleItem[]
@@ -2927,8 +2984,8 @@ model InventorySaleItem {
   stockItemId String             @map("stock_item_id")
   stockItem   InventoryStockItem @relation(fields: [stockItemId], references: [id])
   quantity    Decimal            @db.Decimal(12, 2)
-  unitPrice   Decimal            @db.Decimal(12, 2) @map("unit_price") // sellPrice at the moment of sale — a later price edit doesn't rewrite history
-  lineTotal   Decimal            @db.Decimal(12, 2) @map("line_total")
+  unitPrice   Decimal            @map("unit_price") @db.Decimal(12, 2) // sellPrice at the moment of sale — a later price edit doesn't rewrite history
+  lineTotal   Decimal            @map("line_total") @db.Decimal(12, 2)
 
   @@index([schoolId])
   @@index([saleId])
@@ -3082,9 +3139,9 @@ model AnnouncementRead {
 // =========================================================================
 
 model WebsiteSettings {
-  schoolId         String    @id @map("school_id")
-  school           School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  canvasBackground String?   @map("canvas_background")
+  schoolId          String    @id @map("school_id")
+  school            School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  canvasBackground  String?   @map("canvas_background")
   // The editor always works against the live WebsiteElement rows (so the
   // admin sees their own edits immediately); the public site instead
   // renders this snapshot, updated only when "Publish" is clicked — a
@@ -3123,7 +3180,7 @@ model WebsiteElement {
   zIndex          Int                @default(0) @map("z_index")
   visible         Boolean            @default(true)
   text            String?            @db.Text // TEXT body / BUTTON label
-  href            String?            // BUTTON link target, e.g. "#contact" or "mailto:..."
+  href            String? // BUTTON link target, e.g. "#contact" or "mailto:..."
   imagePath       String?            @map("image_path") // IMAGE (the logo is just an IMAGE element)
   images          String[]           @default([]) // IMAGE_CAROUSEL — auto-scrolling strip of these
   fontSize        Int?               @map("font_size") // TEXT/BUTTON, px
@@ -3131,7 +3188,7 @@ model WebsiteElement {
   fontWeight      Int?               @map("font_weight") // TEXT/BUTTON, 400/600/700/800
   italic          Boolean            @default(false) // TEXT/BUTTON
   textAlign       String?            @map("text_align") // TEXT/BUTTON — "left" | "center" | "right"
-  color           String?            // text color / button text color, hex
+  color           String? // text color / button text color, hex
   backgroundColor String?            @map("background_color") // fill color — BUTTON, TEXT's own box, or SHAPE
   shapeKind       String?            @map("shape_kind") // SHAPE only — "rectangle" | "circle"
   borderColor     String?            @map("border_color") // SHAPE outline
@@ -3185,28 +3242,28 @@ enum IdCardElementType {
 }
 
 model IdCardElement {
-  id         String            @id @default(cuid())
-  templateId String            @map("template_id")
-  template   IdCardTemplate    @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  type       IdCardElementType
-  x          Int
-  y          Int
-  width      Int
-  height     Int
-  zIndex     Int               @default(0) @map("z_index")
-  text       String?           @db.Text // TEXT body — literal text, merge tokens, or a mix
-  imagePath  String?           @map("image_path") // IMAGE only
-  fontSize     Int?    @map("font_size")
-  fontFamily   String? @map("font_family")
-  fontWeight   Int?    @map("font_weight")
-  italic       Boolean @default(false)
-  textAlign    String? @map("text_align")
-  color        String?
-  backgroundColor String? @map("background_color")
-  shapeKind       String? @map("shape_kind") // SHAPE: "rectangle" | "circle" (also doubles as PHOTO's crop shape)
-  borderColor     String? @map("border_color")
-  borderWidth     Int?    @map("border_width")
-  borderRadius    Int?    @map("border_radius")
+  id              String            @id @default(cuid())
+  templateId      String            @map("template_id")
+  template        IdCardTemplate    @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  type            IdCardElementType
+  x               Int
+  y               Int
+  width           Int
+  height          Int
+  zIndex          Int               @default(0) @map("z_index")
+  text            String?           @db.Text // TEXT body — literal text, merge tokens, or a mix
+  imagePath       String?           @map("image_path") // IMAGE only
+  fontSize        Int?              @map("font_size")
+  fontFamily      String?           @map("font_family")
+  fontWeight      Int?              @map("font_weight")
+  italic          Boolean           @default(false)
+  textAlign       String?           @map("text_align")
+  color           String?
+  backgroundColor String?           @map("background_color")
+  shapeKind       String?           @map("shape_kind") // SHAPE: "rectangle" | "circle" (also doubles as PHOTO's crop shape)
+  borderColor     String?           @map("border_color")
+  borderWidth     Int?              @map("border_width")
+  borderRadius    Int?              @map("border_radius")
 
   @@index([templateId])
   @@map("id_card_elements")

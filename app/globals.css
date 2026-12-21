@@ -763,3 +763,45 @@ body {
   font-weight: 700;
   border-bottom-color: var(--marigold);
 }
+
+/* Super Admin portal shell. On narrow screens the sidebar becomes a top bar
+   so pages and forms fit the screen width (Nayan, 2026-12-21). */
+.sa-shell {
+  display: flex;
+}
+.sa-aside {
+  width: 236px;
+  flex: none;
+  background: var(--sidebar);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+}
+.sa-nav {
+  flex: 1;
+  padding: 0 8px;
+}
+.sa-content {
+  flex: 1;
+  min-width: 0;
+  background: var(--paper);
+}
+@media (max-width: 760px) {
+  .sa-shell {
+    flex-direction: column;
+  }
+  .sa-aside {
+    width: 100%;
+    height: auto;
+    position: static;
+  }
+  .sa-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 0 8px 8px;
+  }
+}
