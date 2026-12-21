@@ -199,6 +199,7 @@ model School {
   featureFlags                SchoolFeatureFlag[]
   studentEmergencyContacts    StudentEmergencyContact[]
   personDocuments             PersonDocument[]
+  staffProfileDocuments       StaffProfileDocument[]
   classCoTeachers             ClassCoTeacher[]
   rooms                       Room[]
   studentLeaveRequests        StudentLeaveRequest[]
@@ -838,11 +839,31 @@ model StaffProfile {
   uanNumber             String?        @map("uan_number")
   esiNumber             String?        @map("esi_number")
 
+  // --- Staff application form, same as the Vidya Yati staff profile
+  // (Nayan, 2026-12-21). Additive, all nullable. Fields that already
+  // existed above are reused (dob, gender, PAN, addresses, bank account,
+  // IFSC, UAN, emergency name/phone, employee id, employment type).
+  currentCity        String?   @map("current_city")
+  currentState       String?   @map("current_state")
+  currentPin         String?   @map("current_pin")
+  permanentCity      String?   @map("permanent_city")
+  permanentState     String?   @map("permanent_state")
+  permanentPin       String?   @map("permanent_pin")
+  idProofType        String?   @map("id_proof_type")
+  idProofNumber      String?   @map("id_proof_number") // Aadhaar: last 4 digits only
+  bankAccountName    String?   @map("bank_account_name")
+  monthlySalary      Decimal?  @map("monthly_salary") @db.Decimal(12, 2)
+  emergencyRelation  String?   @map("emergency_relation")
+  profileStatus      String    @default("NOT_STARTED") @map("profile_status") // NOT_STARTED | DRAFT | SUBMITTED | CHANGES_REQUESTED | VERIFIED
+  profileSubmittedAt DateTime? @map("profile_submitted_at")
+  profileVerifiedAt  DateTime? @map("profile_verified_at")
+  profileReviewNote  String?   @map("profile_review_note") @db.Text
+
   permissions            StaffPermission[]
-  classesAsTeacher       Class[]               @relation("ClassTeacher")
+  classesAsTeacher       Class[]                @relation("ClassTeacher")
   timetableSlots         TimetableSlot[]
   payrollRuns            PayrollRun[]
-  attendanceMarked       Attendance[]          @relation("AttendanceMarkedBy")
+  attendanceMarked       Attendance[]           @relation("AttendanceMarkedBy")
   staffAttendance        StaffAttendance[]
   homeworkAssigned       Homework[]
   certificatesIssued     CertificateIssued[]
@@ -854,6 +875,7 @@ model StaffProfile {
   wardenOfRooms          HostelRoom[]
   examInvigilations      ExamSchedule[]
   hostelAttendanceMarked HostelAttendance[]
+  profileDocuments       StaffProfileDocument[]
 
   @@index([schoolId])
   @@map("staff_profiles")
@@ -863,6 +885,30 @@ enum AccessLevel {
   NONE
   VIEW
   EDIT
+}
+
+// The ten staff application documents (PAN card, identity proof, bank
+// proof...), same list as PlatformStaffDocument. Kept apart from
+// PersonDocument because these files are seen only by the School Admin and
+// the staff member themself, never by other staff with Employees access.
+model StaffProfileDocument {
+  id           String       @id @default(cuid())
+  schoolId     String       @map("school_id")
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId      String       @map("staff_id")
+  staff        StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  docType      String       @map("doc_type")
+  originalName String       @map("original_name")
+  mimeType     String       @map("mime_type")
+  sizeBytes    Int          @map("size_bytes")
+  storagePath  String       @map("storage_path")
+  status       String       @default("TO_REVIEW") // TO_REVIEW | VERIFIED
+  uploadedAt   DateTime     @default(now()) @map("uploaded_at")
+  reviewedAt   DateTime?    @map("reviewed_at")
+
+  @@index([schoolId])
+  @@index([staffId])
+  @@map("staff_profile_documents")
 }
 
 model StaffPermission {

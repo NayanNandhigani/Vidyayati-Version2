@@ -1,0 +1,66 @@
+/* School staff application form. Nayan (2026-12-21): one form with every
+   section on it, using the full screen width — sections sit side by side
+   where they fit and stack on narrow screens. Same layout as the student
+   form (components/students/ProfileSectionsForm.tsx). */
+.wrap {
+  padding: 22px clamp(14px, 3vw, 34px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px clamp(14px, 2vw, 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  scroll-margin-top: 12px;
+}
+/* The buttons stay in view at the bottom of the screen. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 0 16px;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.barGap {
+  flex: 1;
+}
+.stepCount {
+  font-size: 12px;
+  color: var(--faint);
+}
+.pending {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}

@@ -41,7 +41,11 @@ export type NavGroup = {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Overview",
-    items: [{ label: "Dashboard", href: "/app/dashboard", icon: IconHome, roles: ["SCHOOL_ADMIN", "STAFF", "PARENT"] }],
+    items: [
+      { label: "Dashboard", href: "/app/dashboard", icon: IconHome, roles: ["SCHOOL_ADMIN", "STAFF", "PARENT"] },
+      // A staff member fills in their own staff application profile here.
+      { label: "My profile", href: "/app/my-profile", icon: IconBriefcase, roles: ["STAFF"] },
+    ],
   },
   {
     label: "Admissions",

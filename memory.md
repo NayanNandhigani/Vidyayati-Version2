@@ -737,6 +737,31 @@ report-card PDFs, which had the same gap). Also added a **Print** link
 Create invoice and in the Record a payment panel (Nayan wanted a printable
 receipt).
 
+## 2026-12-21 — School staff application form = Vidya Yati staff form
+
+Nayan: the school's **Add staff** form and the staff profile page must be the
+same as the Vidya Yati (platform) staff form, for every school (no feature
+switch), with all sections on **one form** using the full screen width.
+
+- Add staff, Edit profile (`/app/employees/[id]/edit`) and the staff
+  member's own **My profile** (`/app/my-profile`) all use
+  `app/app/employees/StaffApplicationForm.tsx`: sections 1-7 match the
+  platform form (personal, address, identification, employment, payroll,
+  emergency contact, documents), plus **Staff type** and **Login username**
+  in Employment, plus section 8 **Other details** (the fields the old
+  school form had: blood group, qualifications, PF, ESI, reporting manager
+  and so on), kept so nothing was removed.
+- Validation is shared with the platform form (`lib/platform-staff-profile.ts`
+  via `lib/school-staff-profile.ts`). Aadhaar keeps only the last 4 digits in
+  `id_proof_number`; the old `aadhaar_number` column is left as it was.
+- PAN, ID, bank, salary, the private section 8 fields and the ten documents
+  are seen only by the School Admin and the staff member. Documents are in
+  `staff_profile_documents`, served by `/api/staff-profile-documents/[id]`.
+- Review: profile status Draft → Submitted → Verified / Changes requested;
+  the School Admin verifies from the staff page.
+- Migration `20261221010000_school_staff_application_profile` is additive
+  only. The `employees.detailedProfile` feature flag is no longer used.
+
 ## 2026-12-21 — Sectioned student admission form and profile
 
 Nayan specified the student details section by section and approved a

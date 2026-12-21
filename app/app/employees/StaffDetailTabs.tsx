@@ -10,7 +10,7 @@ import { todayIST, formatIST } from "@/lib/ist";
 import { friendlyError } from "@/lib/friendly-error";
 import { addStaffDocument } from "./depth-actions";
 import { addSalaryComponent, removeSalaryComponent, runStructuredPayroll } from "./payroll-depth-actions";
-import { updateStaffProfileDetails, createLeaveType, deleteLeaveType, applyForStaffLeave, actOnStaffLeave } from "./hr-depth-actions";
+import { createLeaveType, deleteLeaveType, applyForStaffLeave, actOnStaffLeave } from "./hr-depth-actions";
 import PersonDocumentsPanel, { type PersonDocumentRow } from "@/components/PersonDocumentsPanel";
 import { attendancePercent } from "@/lib/attendance";
 import { MODULE_FLAGS } from "@/lib/module-flags";
@@ -64,6 +64,8 @@ type Props = {
   allLeaveTypes: { id: string; name: string }[];
   leaveRequests: LeaveRequest[];
   pendingLeaveRequests: (LeaveRequest & { staffName: string })[];
+  /** The staff application profile (StaffProfileView), rendered on the server. */
+  profileView: React.ReactNode;
 };
 
 const BASE_TABS = ["Profile", "Attendance", "Payroll", "Access & Permissions"] as const;
@@ -86,13 +88,11 @@ export default function StaffDetailTabs({
   allLeaveTypes,
   leaveRequests,
   pendingLeaveRequests,
+  profileView,
 }: Props) {
   const [componentName, setComponentName] = useState("");
   const [componentAmount, setComponentAmount] = useState("");
   const [structuredResult, setStructuredResult] = useState<{ gross: number; pf: number; esi: number; tds: number; pt: number; lop: number; net: number } | null>(null);
-  const [qualifications, setQualifications] = useState(staff.qualifications ?? "");
-  const [specialization, setSpecialization] = useState(staff.specialization ?? "");
-  const [shiftStart, setShiftStart] = useState(staff.shiftStart ?? "");
   const [leaveTypeName, setLeaveTypeName] = useState("");
   const [leaveTypeQuota, setLeaveTypeQuota] = useState("");
   // Not seeded from allLeaveTypes[0] here — that array can still be empty
@@ -105,10 +105,6 @@ export default function StaffDetailTabs({
   const [applyFrom, setApplyFrom] = useState("");
   const [applyTo, setApplyTo] = useState("");
   const [applyReason, setApplyReason] = useState("");
-
-  function saveProfileDetails() {
-    startTransition(() => updateStaffProfileDetails(staff.id, qualifications, specialization, shiftStart));
-  }
 
   function addLeaveType() {
     if (!leaveTypeName.trim() || !leaveTypeQuota) return;
@@ -245,41 +241,7 @@ export default function StaffDetailTabs({
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-        {tab === "Profile" && (
-          <>
-            <SectionTitle>Employment</SectionTitle>
-            <FieldGrid>
-              <Field label="Designation" value={staff.designation ?? "—"} />
-              <Field label="Department" value={staff.department ?? "—"} />
-              <Field label="Date of Joining" value={staff.dateJoined ? formatIST(staff.dateJoined, { day: "2-digit", month: "short", year: "numeric" }) : "—"} />
-              <Field label="Status" value={staff.employmentStatus === "ACTIVE" ? "Active" : "On Leave"} />
-            </FieldGrid>
-            <SectionTitle>Contact</SectionTitle>
-            <FieldGrid>
-              <Field label="Phone" value={staff.user.phone ?? "—"} mono />
-              <Field label="Username" value={staff.user.username} mono />
-            </FieldGrid>
-            {showStructuredPayroll && (
-              <>
-                <SectionTitle>Qualifications & specialization</SectionTitle>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 420 }}>
-                  <label className="field">
-                    Qualifications
-                    <textarea className="in" value={qualifications} onChange={(e) => setQualifications(e.target.value)} onBlur={saveProfileDetails} rows={2} readOnly={!isAdmin} />
-                  </label>
-                  <label className="field">
-                    Specialization
-                    <input className="in" value={specialization} onChange={(e) => setSpecialization(e.target.value)} onBlur={saveProfileDetails} readOnly={!isAdmin} placeholder="e.g. Mathematics, Grades 6-10" />
-                  </label>
-                  <label className="field">
-                    Shift start
-                    <input className="in mono" type="time" value={shiftStart} onChange={(e) => setShiftStart(e.target.value)} onBlur={saveProfileDetails} disabled={!isAdmin} style={{ width: 120 }} />
-                  </label>
-                </div>
-              </>
-            )}
-          </>
-        )}
+        {tab === "Profile" && profileView}
 
         {tab === "Attendance" && (
           <>
@@ -644,19 +606,6 @@ export default function StaffDetailTabs({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em", margin: "18px 0 10px" }}>{children}</div>;
-}
-function FieldGrid({ children }: { children: React.ReactNode }) {
-  return <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 18px" }}>{children}</div>;
-}
-function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <div style={{ fontSize: 10.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 4 }}>{label}</div>
-      <div className={mono ? "mono" : undefined} style={{ fontSize: 13, fontWeight: 600 }}>
-        {value}
-      </div>
-    </div>
-  );
 }
 function StatTile({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (

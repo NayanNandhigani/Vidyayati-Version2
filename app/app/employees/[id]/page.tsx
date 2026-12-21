@@ -8,6 +8,17 @@ import { hasFeature } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
 import { getStaffLeaveSummary } from "../hr-depth-actions";
 import StaffDetailTabs from "../StaffDetailTabs";
+import StaffProfileView from "../StaffProfileView";
+import { ReviewActions } from "../StaffProfileClient";
+import { PROFILE_STATUS_LABEL, STAFF_DOCUMENTS } from "@/lib/school-staff-profile";
+
+const PROFILE_STATUS_TONE: Record<string, { bg: string; fg: string }> = {
+  NOT_STARTED: { bg: "var(--line)", fg: "var(--faint)" },
+  DRAFT: { bg: "var(--info-tint)", fg: "var(--info)" },
+  SUBMITTED: { bg: "var(--warn-tint)", fg: "var(--warn)" },
+  CHANGES_REQUESTED: { bg: "var(--critical-tint)", fg: "var(--critical)" },
+  VERIFIED: { bg: "var(--good-tint)", fg: "var(--good)" },
+};
 import StaffActionsPanel from "../StaffActionsPanel";
 import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
@@ -21,7 +32,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
   const { id } = await params;
   const sdb = await getScopedDb();
 
-  const selected = await sdb.staffProfile.findFirst({ where: { id }, include: { user: true } });
+  const selected = await sdb.staffProfile.findFirst({ where: { id }, include: { user: true, profileDocuments: true, reportingManager: { include: { user: { select: { name: true } } } } } });
   if (!selected) notFound();
 
   const showDocuments = await hasFeature(session!.user.schoolId, "employees.documents");
@@ -42,6 +53,11 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
     showLeave ? getStaffLeaveSummary(selected.id) : Promise.resolve([]),
     sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { halfDayAttendanceWeight: true } }),
   ]);
+
+  // PAN, ID, bank, salary and the staff documents: School Admin and the staff member only (Nayan, 2026-12-21).
+  const canSeePrivate = isAdmin || selected.userId === session!.user.id;
+  const statusTone = PROFILE_STATUS_TONE[selected.profileStatus] ?? PROFILE_STATUS_TONE.NOT_STARTED;
+  const missingRequiredDocs = STAFF_DOCUMENTS.filter((d) => d.required && !selected.profileDocuments.some((x) => x.docType === d.type)).length;
 
   const halfDayWeight = schoolForAttendance ? Number(schoolForAttendance.halfDayAttendanceWeight) : 0.5;
   const attendanceTotals = { PRESENT: 0, ABSENT: 0, HALF_DAY: 0 };
@@ -89,7 +105,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
         />
       )}
 
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <div style={{ position: "relative" }}>
           <Avatar photoPath={selected.photoPath} seed={selected.id} name={selected.user.name} size={56} fontSize={18} />
           {isAdmin && <ProfilePhotoUpload onUpload={setStaffPhoto.bind(null, selected.id)} />}
@@ -99,10 +115,32 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
             {selected.user.name}
           </div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>
-            {[selected.designation, selected.department].filter(Boolean).join(" · ") || "—"}
+            {[selected.designation, selected.department, selected.employeeId, selected.employmentType].filter(Boolean).join(" · ") || "—"}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+            <span className="pill" style={{ background: statusTone.bg, color: statusTone.fg }}>
+              Profile: {PROFILE_STATUS_LABEL[selected.profileStatus] ?? selected.profileStatus}
+            </span>
+            {missingRequiredDocs > 0 && canSeePrivate && (
+              <span className="pill" style={{ background: "var(--critical-tint)", color: "var(--critical)" }}>
+                {missingRequiredDocs} required {missingRequiredDocs === 1 ? "document" : "documents"} missing
+              </span>
+            )}
+            {(isAdmin || staff.isSelf) && (
+              <Link href={isAdmin ? `/app/employees/${selected.id}/edit` : "/app/my-profile"} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)" }}>
+                {isAdmin ? "Edit profile" : "Edit my profile"}
+              </Link>
+            )}
           </div>
         </div>
+        {isAdmin && !staff.isSelf && <ReviewActions staffId={selected.id} status={selected.profileStatus} />}
       </div>
+
+      {selected.profileStatus === "CHANGES_REQUESTED" && selected.profileReviewNote && canSeePrivate && (
+        <div style={{ fontSize: 13, fontWeight: 600, borderRadius: 8, padding: "10px 12px", color: "var(--warn)", background: "var(--warn-tint)" }}>
+          <strong>Changes requested:</strong> {selected.profileReviewNote}
+        </div>
+      )}
 
       <div className="card" style={{ padding: 20 }}>
         <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 16 }}>
@@ -158,6 +196,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
         leaveTypes={leaveSummary}
         allLeaveTypes={allLeaveTypes.map((t) => ({ id: t.id, name: t.name }))}
         leaveRequests={leaveRequests.map((r) => ({ id: r.id, leaveTypeName: r.leaveType.name, dateFrom: r.dateFrom.toISOString(), dateTo: r.dateTo.toISOString(), reason: r.reason, status: r.status }))}
+        profileView={<StaffProfileView p={selected} canSeePrivate={canSeePrivate} isAdmin={isAdmin} />}
         pendingLeaveRequests={pendingLeaveRequestsRaw.map((r) => ({ id: r.id, leaveTypeName: r.leaveType.name, dateFrom: r.dateFrom.toISOString(), dateTo: r.dateTo.toISOString(), reason: r.reason, status: r.status, staffName: r.staff.user.name }))}
       />
     </div>
