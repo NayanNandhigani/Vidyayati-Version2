@@ -32,10 +32,12 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   // SUPER_ADMIN to mean "unrestricted").
   const permissionMap = await getPlatformPermissionMap();
   const nav = NAV.filter((item) => !item.module || !permissionMap || (permissionMap[item.module] ?? "NONE") !== "NONE");
+  // Platform staff fill in their own employee profile (Super Admins have none).
+  if (session.user.role === "PLATFORM_STAFF") nav.splice(1, 0, { label: "My profile", href: "/super-admin/my-profile", icon: IconUsers });
 
   return (
-    <div style={{ display: "flex" }}>
-      <aside className="print-hide" style={{ width: 236, flex: "none", background: "var(--sidebar)", color: "#fff", display: "flex", flexDirection: "column", height: "100dvh", position: "sticky", top: 0 }}>
+    <div className="sa-shell">
+      <aside className="print-hide sa-aside">
         <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "20px 16px 14px" }}>
           <IconSchool style={{ width: 20, height: 20, color: "var(--marigold)" }} />
           <div>
@@ -46,7 +48,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
           </div>
         </div>
 
-        <nav style={{ flex: 1, padding: "0 8px" }}>
+        <nav className="sa-nav">
           {nav.map((item) => {
             const Icon = item.icon;
             return (
@@ -76,7 +78,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
           </form>
         </div>
       </aside>
-      <div style={{ flex: 1, minWidth: 0, background: "var(--paper)" }}>{children}</div>
+      <div className="sa-content">{children}</div>
     </div>
   );
 }

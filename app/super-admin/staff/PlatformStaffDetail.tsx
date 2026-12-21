@@ -28,6 +28,7 @@ export type PlatformStaffRow = {
   title: string | null;
   department: string | null;
   dateJoined: string | null;
+  profileStatusLabel: string;
   loginState: PlatformLoginState;
   permissions: Record<string, AccessLevel>;
 };
@@ -76,6 +77,16 @@ export default function PlatformStaffDetail({ staff, canManage }: { staff: Platf
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+        {staff.role === "PLATFORM_STAFF" && (
+          <Link href={`/super-admin/staff/${staff.userId}/profile`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "var(--marigold-tint)", borderRadius: 8, padding: "10px 12px", textDecoration: "none", color: "var(--ink)" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+              Employee profile and documents
+              <span style={{ display: "block", fontSize: 11.5, fontWeight: 500, color: "var(--faint)" }}>{staff.profileStatusLabel}</span>
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)" }}>Open ›</span>
+          </Link>
+        )}
+
         <SectionTitle>Contact</SectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 18px", marginBottom: 4 }}>
           <Field label="Username" value={staff.username} mono />
