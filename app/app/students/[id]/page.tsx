@@ -9,7 +9,7 @@ import { resultLabel } from "@/lib/exam-rules";
 import { getSchoolFeatures } from "@/lib/feature-flags";
 import { attendancePercent } from "@/lib/attendance";
 import { todayISTDate, todayIST, formatDateIST, dateOnlyString } from "@/lib/ist";
-import { maskAadhaar } from "@/lib/indian";
+import { ageFromDob, studentToProfile } from "@/lib/student-profile";
 import { getSiblings } from "../depth-actions";
 import ProfileTabs from "./ProfileTabs";
 import StudentActionsPanel from "./StudentActionsPanel";
@@ -47,6 +47,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
     },
   });
   if (!student) notFound();
+  const profile = studentToProfile(student);
 
   const session = await auth();
   const schoolFeatures = await getSchoolFeatures(session!.user.schoolId!);
@@ -149,30 +150,19 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         <StudentActionsPanel
           studentId={student.id}
           fields={{
-            firstName: student.firstName,
-            surname: student.surname,
-            dob: student.dob ? dateOnlyString(student.dob) : "",
-            gender: student.gender ?? "",
-            fatherName: student.fatherName ?? "",
-            motherName: student.motherName ?? "",
+            ...profile,
             guardianName: student.guardianName ?? "",
             primaryMobile: student.primaryMobile ?? "",
             email: student.email ?? "",
             address: student.address ?? "",
-            state: student.state ?? "",
-            pinCode: student.pinCode ?? "",
-            aadhaarNumber: "", // never sent to the browser; blank keeps the saved number
             apaarId: student.apaarId ?? "",
             category: student.category ?? "",
-            religion: student.religion ?? "",
-            bloodGroup: student.bloodGroup ?? "",
             previousSchoolName: student.previousSchoolName ?? "",
             admissionDate: student.admissionDate ? dateOnlyString(student.admissionDate) : "",
             rteQuota: student.rteQuota,
             medicalNotes: student.medicalNotes ?? "",
             rollNumber: enrollment?.rollNumber ?? "",
           }}
-          aadhaarOnFile={student.aadhaarNumber ? maskAadhaar(student.aadhaarNumber) : null}
           grade={student.class.grade}
           today={todayIST()}
           status={student.status}
@@ -213,21 +203,20 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
             : null,
           attendance: student.attendance.map((a) => ({ date: a.date, status: a.status })),
           feePayments: student.feePayments.map((p) => ({ amount: Number(p.amount), paidOn: p.paidOn })),
+          profile,
+          age: ageFromDob(student.dob),
           details: {
-            fatherName: student.fatherName,
-            motherName: student.motherName,
             guardianName: student.guardianName,
             primaryMobile: student.primaryMobile,
             email: student.email,
-            address: [student.address, student.state, student.pinCode].filter(Boolean).join(", ") || null,
-            aadhaar: student.aadhaarNumber ? maskAadhaar(student.aadhaarNumber) : null,
+            address: student.address,
             apaarId: student.apaarId,
             category: student.category,
-            religion: student.religion,
-            bloodGroup: student.bloodGroup,
             previousSchoolName: student.previousSchoolName,
             admissionDate: student.admissionDate,
             rteQuota: student.rteQuota,
+            medicalNotes: student.medicalNotes,
+            rollNumber: enrollment?.rollNumber ?? null,
           },
         }}
         attendancePct={attendancePct}
@@ -269,7 +258,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                 caste: student.admissionEnquiry.caste,
                 religionCategory: student.admissionEnquiry.religionCategory,
                 motherTongue: student.admissionEnquiry.motherTongue,
-                studentAadhaarNumber: student.admissionEnquiry.studentAadhaarNumber ? maskAadhaar(student.admissionEnquiry.studentAadhaarNumber) : null,
+                studentAadhaarNumber: student.admissionEnquiry.studentAadhaarNumber,
                 fatherName: student.admissionEnquiry.fatherName,
                 motherName: student.admissionEnquiry.motherName,
                 guardianName: student.admissionEnquiry.guardianName,
@@ -279,7 +268,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                 parentContact: student.admissionEnquiry.parentContact,
                 contactNumber2: student.admissionEnquiry.contactNumber2,
                 email: student.admissionEnquiry.email,
-                parentAadhaarNumber: student.admissionEnquiry.parentAadhaarNumber ? maskAadhaar(student.admissionEnquiry.parentAadhaarNumber) : null,
+                parentAadhaarNumber: student.admissionEnquiry.parentAadhaarNumber,
                 permanentAddress: student.admissionEnquiry.permanentAddress,
                 currentAddress: student.admissionEnquiry.currentAddress,
                 pincode: student.admissionEnquiry.pincode,

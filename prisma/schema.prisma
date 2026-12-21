@@ -1243,6 +1243,36 @@ model Student {
   admissionDate DateTime?        @map("admission_date") @db.Date
   rteQuota      Boolean          @default(false) @map("rte_quota") // admitted under the RTE Act 25% quota
 
+  // Sectioned admission form (Nayan 2026-12-21). All optional; validated in lib/student-profile.ts.
+  motherTongue           String? @map("mother_tongue")
+  nationality            String? @map("nationality")
+  nativeState            String? @map("native_state")
+  caste                  String? @map("caste")
+  subCaste               String? @map("sub_caste")
+  fatherMobile           String? @map("father_mobile")
+  fatherOccupation       String? @map("father_occupation")
+  fatherEmail            String? @map("father_email")
+  fatherAadhaar          String? @map("father_aadhaar")
+  motherMobile           String? @map("mother_mobile")
+  motherOccupation       String? @map("mother_occupation")
+  motherEmail            String? @map("mother_email")
+  motherAadhaar          String? @map("mother_aadhaar")
+  addressLine1           String? @map("address_line_1")
+  addressLine2           String? @map("address_line_2")
+  village                String? @map("village")
+  mandal                 String? @map("mandal")
+  district               String? @map("district")
+  country                String? @map("country")
+  allergies              String? @map("allergies") @db.Text
+  medicalConditions      String? @map("medical_conditions") @db.Text
+  emergencyContactName   String? @map("emergency_contact_name")
+  emergencyContactNumber String? @map("emergency_contact_number")
+  familyDoctorContact    String? @map("family_doctor_contact")
+  penNumber              String? @map("pen_number")
+  udiseNumber            String? @map("udise_number")
+  identificationMark1    String? @map("identification_mark_1")
+  identificationMark2    String? @map("identification_mark_2")
+
   parentLinks         StudentParentLink[]
   attendance          Attendance[]
   marks               Mark[]
@@ -2183,6 +2213,30 @@ model AdmissionEnquiry {
 
   udiseNumber            String?   @map("udise_number")
   penNumber              String?   @map("pen_number")
+
+  // Sectioned admission form (Nayan 2026-12-21), same keys as on Student. All optional.
+  firstName              String? @map("first_name")
+  lastName               String? @map("last_name")
+  nativeState            String? @map("native_state")
+  religion               String? @map("religion")
+  subCaste               String? @map("sub_caste")
+  fatherMobile           String? @map("father_mobile")
+  fatherEmail            String? @map("father_email")
+  fatherAadhaar          String? @map("father_aadhaar")
+  motherMobile           String? @map("mother_mobile")
+  motherEmail            String? @map("mother_email")
+  motherAadhaar          String? @map("mother_aadhaar")
+  addressLine1           String? @map("address_line_1")
+  addressLine2           String? @map("address_line_2")
+  village                String? @map("village")
+  mandal                 String? @map("mandal")
+  district               String? @map("district")
+  addressState           String? @map("address_state")
+  country                String? @map("country")
+  allergies              String? @map("allergies") @db.Text
+  medicalConditions      String? @map("medical_conditions") @db.Text
+  identificationMark1    String? @map("identification_mark_1")
+  identificationMark2    String? @map("identification_mark_2")
 
   // --- Admit approval workflow: clicking "Admit" on a filled-in
   // Application sets PENDING (flagged for the School Admin); approving

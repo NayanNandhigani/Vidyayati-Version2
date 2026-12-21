@@ -736,3 +736,24 @@ report-card PDFs, which had the same gap). Also added a **Print** link
 (`?view=1` opens the PDF inline in a new tab) next to Download, after
 Create invoice and in the Record a payment panel (Nayan wanted a printable
 receipt).
+
+## 2026-12-21 — Sectioned student admission form and profile
+
+Nayan specified the student details section by section and approved a
+mockup first. Add student, Edit profile, the Admissions application form
+and its printable copies now show seven sections (Student details,
+Background, Parent details with Father/Guardian 1 and Mother/Guardian 2,
+Residential address, Health/emergency, Education details, Identification
+marks), then "Other details" for the older fields Nayan kept (admission
+number/date, APAAR ID, category, RTE quota, previous school, annual
+income, guardian name, primary mobile/email, correspondence address). One
+field list drives all of them: `lib/student-profile.ts`.
+
+Nayan's decisions: every field is optional, except first name, last name
+and class on Add student (the app needs them). Age is worked out from date
+of birth and shown only on the profile. Aadhaar numbers (student and both
+parents) are stored and shown in full. Moving an enquiry to Applications
+first shows its details in a read-only confirm popup. Approving an
+admission now copies everything on the application onto the new Student.
+Migration `20261221000000_student_admission_sections` only adds nullable
+columns to `students` and `admission_enquiries`.

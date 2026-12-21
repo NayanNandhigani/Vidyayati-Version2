@@ -49,10 +49,11 @@ export default function NewStudentForm({ classes, today }: { classes: { id: stri
   }
 
   return (
-    <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 640 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        <label className="field">
-          Admission number
+    <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 980 }}>
+        <label className="field" style={{ maxWidth: 320 }}>
+          <span>
+            Admission number <span style={{ color: "var(--critical)" }}>*</span>
+          </span>
           <div style={{ display: "flex", gap: 6 }}>
             <input className="in" value={admissionNo} onChange={(e) => setAdmissionNo(e.target.value)} required maxLength={40} placeholder="AD-2050" aria-invalid={!!errors.admissionNo} style={{ flex: 1 }} />
             <button type="button" onClick={suggest} title="Suggest the next number — feel free to edit it" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--marigold-deep)", background: "none", border: "none", cursor: "pointer", whiteSpace: "nowrap" }}>
@@ -61,8 +62,18 @@ export default function NewStudentForm({ classes, today }: { classes: { id: stri
           </div>
           <FieldError message={errors.admissionNo} />
         </label>
-        <label className="field">
-          Class
+
+      <StudentDetailsFields
+        value={details}
+        onChange={setDetails}
+        errors={errors}
+        today={today}
+        grade={grade}
+        classField={
+        <label className="field" style={{ minWidth: 0 }}>
+          <span>
+            Class admitted to <span style={{ color: "var(--critical)" }}>*</span>
+          </span>
           <select className="in" value={classId} onChange={(e) => setClassId(e.target.value)} required aria-invalid={!!errors.classId}>
             <option value="" disabled>
               Select class
@@ -75,9 +86,8 @@ export default function NewStudentForm({ classes, today }: { classes: { id: stri
           </select>
           <FieldError message={errors.classId} />
         </label>
-      </div>
-
-      <StudentDetailsFields value={details} onChange={setDetails} errors={errors} today={today} grade={grade} />
+        }
+      />
 
       <FormError message={formError} />
 

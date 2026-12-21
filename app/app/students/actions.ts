@@ -92,10 +92,10 @@ export async function updateStudentChargedFee(studentId: string, chargedFee: num
   }, "updateStudentChargedFee");
 }
 
-/** Edits a student's details — everything but class/status/guardians, which are their own actions below. An empty Aadhaar field keeps the number already on file (it's never sent to the browser). */
+/** Edits a student's details — everything but class/status/guardians, which are their own actions below. */
 export async function updateStudentProfile(studentId: string, details: StudentDetails): Promise<{ error?: string; fieldErrors?: StudentDetailErrors }> {
   await requireModuleAccess("Students", "EDIT");
-  const parsed = parseStudentDetails(details, { keepAadhaarWhenEmpty: true });
+  const parsed = parseStudentDetails(details);
   if (parsed.errors || !parsed.data) return { error: "Please fix the highlighted fields.", fieldErrors: parsed.errors ?? {} };
 
   const result = await runAction(async () => {

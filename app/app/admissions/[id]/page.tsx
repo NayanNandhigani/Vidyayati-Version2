@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import ApplicationDetailForm from "./ApplicationDetailForm";
+import { enquiryToProfile } from "@/lib/student-profile";
 
 export default async function ApplicationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const accessLevel = await requireModuleAccess("Admissions", "VIEW");
@@ -31,7 +32,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           {enquiry.applicantName}
         </div>
       </div>
-      <div className="card" style={{ padding: 24, maxWidth: 780 }}>
+      <div className="card" style={{ padding: 24, maxWidth: 980 }}>
         <ApplicationDetailForm
           enquiry={{
             id: enquiry.id,
@@ -40,35 +41,14 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
             classApplied: enquiry.classApplied,
             stage: enquiry.stage,
             approvalStatus: enquiry.approvalStatus,
-            parentName: enquiry.parentName,
-            address: enquiry.address,
-            photoPath: enquiry.photoPath,
-            dob: enquiry.dob?.toISOString().slice(0, 10) ?? null,
-            gender: enquiry.gender,
-            bloodGroup: enquiry.bloodGroup,
-            nationality: enquiry.nationality,
-            caste: enquiry.caste,
-            religionCategory: enquiry.religionCategory,
-            motherTongue: enquiry.motherTongue,
-            studentAadhaarNumber: enquiry.studentAadhaarNumber,
-            fatherName: enquiry.fatherName,
-            motherName: enquiry.motherName,
-            guardianName: enquiry.guardianName,
-            fatherOccupation: enquiry.fatherOccupation,
-            motherOccupation: enquiry.motherOccupation,
-            contactNumber2: enquiry.contactNumber2,
-            annualIncome: enquiry.annualIncome,
-            email: enquiry.email,
-            parentAadhaarNumber: enquiry.parentAadhaarNumber,
-            permanentAddress: enquiry.permanentAddress,
-            currentAddress: enquiry.currentAddress,
-            pincode: enquiry.pincode,
-            allergiesConditions: enquiry.allergiesConditions,
-            emergencyContactName: enquiry.emergencyContactName,
-            emergencyContactNumber: enquiry.emergencyContactNumber,
-            familyDoctorContact: enquiry.familyDoctorContact,
-            udiseNumber: enquiry.udiseNumber,
-            penNumber: enquiry.penNumber,
+            profile: enquiryToProfile(enquiry),
+            other: {
+              religionCategory: enquiry.religionCategory ?? "",
+              annualIncome: enquiry.annualIncome ?? "",
+              guardianName: enquiry.guardianName ?? "",
+              contactNumber2: enquiry.contactNumber2 ?? "",
+              currentAddress: enquiry.currentAddress ?? "",
+            },
           }}
           classes={classes.map((c) => ({
             id: c.id,

@@ -20,7 +20,6 @@ const STATUS_OPTIONS: { value: StudentStatus; label: string }[] = [
 export default function StudentActionsPanel({
   studentId,
   fields: initialFields,
-  aadhaarOnFile,
   grade,
   today,
   status,
@@ -30,7 +29,6 @@ export default function StudentActionsPanel({
 }: {
   studentId: string;
   fields: StudentDetails;
-  aadhaarOnFile: string | null; // masked
   grade: string;
   today: string;
   status: StudentStatus;
@@ -136,7 +134,7 @@ export default function StudentActionsPanel({
 
       {mode === "edit" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-          <StudentDetailsFields value={fields} onChange={setFields} errors={fieldErrors} today={today} grade={grade} aadhaarOnFile={aadhaarOnFile} compact />
+          <StudentDetailsFields value={fields} onChange={setFields} errors={fieldErrors} today={today} grade={grade} />
           <div>
             <button type="button" onClick={saveProfile} disabled={pending} style={{ fontSize: 12, fontWeight: 700, background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 6, padding: "7px 14px", cursor: "pointer" }}>
               {pending ? "Saving…" : "Save profile"}
