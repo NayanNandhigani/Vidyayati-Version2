@@ -7,9 +7,8 @@ import { initials } from "@/lib/format";
 import { avatarColorFor } from "@/lib/academic";
 import type { AccessLevel } from "@prisma/client";
 import { PLATFORM_MODULES } from "@/lib/platform-modules";
-import { cyclePlatformPermission, togglePlatformStaffStatus, resetPlatformStaffPassword } from "./actions";
-import LoginCredentials from "@/components/LoginCredentials";
-import type { PasswordStatus } from "@/lib/initial-password-value";
+import { cyclePlatformPermission, togglePlatformStaffStatus } from "./actions";
+import PlatformStaffLogin, { type PlatformLoginState } from "./PlatformStaffLogin";
 
 const LEVEL_STYLE: Record<AccessLevel, { bg: string; fg: string; label: string }> = {
   NONE: { bg: "var(--line)", fg: "var(--faint)", label: "No access" },
@@ -28,7 +27,7 @@ export type PlatformStaffRow = {
   title: string | null;
   department: string | null;
   dateJoined: string | null;
-  passwordStatus: PasswordStatus;
+  loginState: PlatformLoginState;
   permissions: Record<string, AccessLevel>;
 };
 
@@ -85,7 +84,7 @@ export default function PlatformStaffDetail({ staff, canManage }: { staff: Platf
 
         {staff.role === "PLATFORM_STAFF" && (
           <div style={{ margin: "16px 0 4px" }}>
-            <LoginCredentials username={staff.username} status={staff.passwordStatus} onReset={canManage ? () => resetPlatformStaffPassword(staff.userId) : undefined} />
+            <PlatformStaffLogin key={staff.userId} userId={staff.userId} username={staff.username} state={staff.loginState} canReset={canManage} />
           </div>
         )}
 

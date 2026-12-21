@@ -7,7 +7,6 @@ import { avatarColorFor } from "@/lib/academic";
 import NewPlatformStaffForm from "./NewPlatformStaffForm";
 import PlatformStaffDetail, { type PlatformStaffRow } from "./PlatformStaffDetail";
 import type { AccessLevel } from "@prisma/client";
-import { passwordStatus } from "@/lib/initial-password-value";
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ staff?: string; new?: string }> }) {
   await requirePlatformModuleAccess("Staff", "VIEW");
@@ -31,7 +30,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     title: u.platformStaffProfile?.title ?? null,
     department: u.platformStaffProfile?.department ?? null,
     dateJoined: u.platformStaffProfile?.dateJoined?.toISOString() ?? null,
-    passwordStatus: passwordStatus(u),
+    // Not changed yet = still on the random password from creation/reset (or
+    // the old shared default, for accounts made before random passwords).
+    loginState: u.usesInitialPassword || u.mustChangePassword ? { kind: "temporary" } : { kind: "own", changedAt: u.passwordChangedAt?.toISOString() ?? null },
     permissions: Object.fromEntries((u.platformStaffProfile?.permissions ?? []).map((p) => [p.moduleName, p.accessLevel])) as Record<string, AccessLevel>,
   }));
 

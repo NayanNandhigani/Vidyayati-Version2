@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { INITIAL_PASSWORD } from "./initial-password-value";
+import { generateRandomPassword } from "./random-password";
 
 export { INITIAL_PASSWORD, passwordStatus, type PasswordStatus } from "./initial-password-value";
 
@@ -21,6 +22,27 @@ export async function initialPasswordFields() {
     mustChangePassword: true,
     setupTokenHash: null,
     setupTokenExpiresAt: null,
+  };
+}
+
+/**
+ * Fields for a login with its own random password (platform staff). The
+ * plain password is returned so the admin can be shown it once; it is never
+ * stored. usesInitialPassword stays false so no screen ever shows a value
+ * later, and mustChangePassword makes them pick their own at first sign-in.
+ */
+export async function randomPasswordFields() {
+  const password = generateRandomPassword();
+  return {
+    password,
+    fields: {
+      passwordHash: await bcrypt.hash(password, 10),
+      usesInitialPassword: false,
+      mustChangePassword: true,
+      passwordChangedAt: null,
+      setupTokenHash: null,
+      setupTokenExpiresAt: null,
+    },
   };
 }
 

@@ -4,12 +4,28 @@ import { useKeepFormValues } from "@/components/form/useKeepFormValues";
 import { useActionState } from "react";
 import Link from "next/link";
 import { createPlatformStaff, type StaffFormState } from "./actions";
+import OneTimePasswordNotice from "./OneTimePasswordNotice";
 
 const initialState: StaffFormState = {};
 
 export default function NewPlatformStaffForm() {
   const [state, formAction, pending] = useActionState(createPlatformStaff, initialState);
   const keep = useKeepFormValues(state);
+
+  if (state.created) {
+    const c = state.created;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 460 }}>
+        <OneTimePasswordNotice name={c.name} username={c.username} password={c.password} />
+        <div style={{ fontSize: 12, color: "var(--muted)" }}>New staff start with no module access. Grant it from their profile.</div>
+        <div>
+          <Link href={`/super-admin/staff?staff=${c.userId}`} style={{ background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "9px 18px", fontSize: 13.5, fontWeight: 700, textDecoration: "none", display: "inline-block" }}>
+            Done, open their profile
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 460 }}>
@@ -38,7 +54,7 @@ export default function NewPlatformStaffForm() {
         </label>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
-        Default password: <span className="mono">12345</span>. New staff start with no module access — grant it from their profile after adding them.
+        A random password is made for them and shown to you once after you add them. New staff start with no module access — grant it from their profile after adding them.
       </div>
 
       {state.error && (
