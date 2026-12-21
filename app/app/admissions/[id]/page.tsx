@@ -32,7 +32,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           {enquiry.applicantName}
         </div>
       </div>
-      <div className="card" style={{ padding: 24, maxWidth: 980 }}>
+      <div className="card" style={{ padding: 24 }}>
         <ApplicationDetailForm
           enquiry={{
             id: enquiry.id,

@@ -49,7 +49,7 @@ export default function NewStudentForm({ classes, today }: { classes: { id: stri
   }
 
   return (
-    <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 980 }}>
+    <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16, }}>
         <label className="field" style={{ maxWidth: 320 }}>
           <span>
             Admission number <span style={{ color: "var(--critical)" }}>*</span>

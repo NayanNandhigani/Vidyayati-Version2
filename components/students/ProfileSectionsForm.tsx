@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { PROFILE_SECTIONS, type FieldDef, type ProfileErrors, type ProfileKey, type ProfileValues } from "@/lib/student-profile";
 import { INDIAN_STATES_AND_UTS, BLOOD_GROUPS } from "@/lib/indian";
 import { FieldError } from "@/components/form/FormMessages";
@@ -9,21 +9,20 @@ import { FieldError } from "@/components/form/FormMessages";
 // student, Edit details and the Admissions application form. Controlled,
 // so nothing typed is lost when the server rejects a save.
 //
-// Nayan (2026-12-21): the form must fit the screen, not be one long page.
-// So it shows one section at a time, picked from the section tabs or with
-// Back / Next. Tabs and columns wrap on narrow screens. When a save comes
-// back with problems, the form opens the first section that has one, and
-// every section with a problem is marked in the tabs.
+// Nayan (2026-12-21): one form with all sections on it, using the full
+// screen width rather than one long narrow page. Sections sit side by side
+// where they fit and stack on narrow screens. When a save comes back with
+// problems, the first field with one is brought into view.
 
 export type ExtraSection = { id: string; title: string; content: ReactNode; errorKeys: string[] };
 
-export const formGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 };
+export const formGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 14 };
 const hintStyle: React.CSSProperties = { display: "block", marginTop: 4, fontSize: 11.5, fontWeight: 400, color: "var(--muted)" };
 const noteStyle: React.CSSProperties = { fontWeight: 400, color: "var(--muted)" };
 
-export function FormSection({ n, title, children }: { n?: number; title: string; children: ReactNode }) {
+export function FormSection({ n, title, children, bare }: { n?: number; title: string; children: ReactNode; bare?: boolean }) {
   return (
-    <section style={{ borderTop: "1px solid var(--line)", paddingTop: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+    <section style={{ borderTop: bare ? undefined : "1px solid var(--line)", paddingTop: bare ? 0 : 16, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
         {n != null && (
           <span className="mono" style={{ fontSize: 11, color: "var(--marigold-deep)", fontWeight: 600 }}>
@@ -142,11 +141,11 @@ export default function ProfileSectionsForm({
             {sec.id === "student" && studentExtra}
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16 }}>
             {sec.groups.map((g) => (
-              <fieldset key={g.title} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+              <fieldset key={g.title} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, margin: 0, minWidth: 0 }}>
                 <legend style={{ fontSize: 13, fontWeight: 800, padding: "0 6px" }}>{g.title}</legend>
-                {g.fields.map(field)}
+                <div style={formGrid}>{g.fields.map(field)}</div>
               </fieldset>
             ))}
           </div>
@@ -155,78 +154,30 @@ export default function ProfileSectionsForm({
     ...extraSections,
   ];
   const errs = errors as Record<string, string | undefined>;
-  const hasError = steps.map((st) => st.errorKeys.some((k) => !!errs[k]));
 
-  const [active, setActive] = useState(0);
-  const topRef = useRef<HTMLDivElement>(null);
-  const go = (i: number) => {
-    setActive(i);
-    topRef.current?.scrollIntoView({ block: "nearest" });
-  };
-
-  // A failed save: open the first section that has a problem.
-  const firstError = hasError.indexOf(true);
+  // A failed save: bring the first field with a problem into view.
+  const rootRef = useRef<HTMLDivElement>(null);
   const errorSignature = Object.keys(errs).filter((k) => errs[k]).join(",");
   useEffect(() => {
-    if (firstError >= 0) setActive(firstError);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!errorSignature) return;
+    const el = rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
   }, [errorSignature]);
 
-  const step = steps[Math.min(active, steps.length - 1)]!;
-  const navBtn: React.CSSProperties = { borderRadius: 8, padding: "0 16px", minHeight: 40, fontSize: 13, fontWeight: 700, cursor: "pointer" };
+  // Wide sections (parents, Other details) take the full row; the others sit
+  // side by side when the screen is wide enough and stack when it isn't.
+  const WIDE = new Set(["parents", "address", "other"]);
 
   return (
-    <div ref={topRef} style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 12 }}>
-      <div role="tablist" aria-label="Form sections" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {steps.map((st, i) => {
-          const on = i === active;
-          return (
-            <button
-              key={st.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => go(i)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                minHeight: 36,
-                padding: "0 12px",
-                borderRadius: 999,
-                fontSize: 12.5,
-                fontWeight: on ? 800 : 600,
-                cursor: "pointer",
-                border: `1px solid ${hasError[i] ? "var(--critical)" : on ? "var(--marigold-deep)" : "var(--line)"}`,
-                background: on ? "var(--marigold-tint)" : "var(--card)",
-                color: hasError[i] ? "var(--critical)" : on ? "var(--marigold-deep)" : "var(--ink)",
-              }}
-            >
-              <span className="mono" style={{ fontSize: 11 }}>
-                {i + 1}
-              </span>
-              {st.title}
-              {hasError[i] && <span aria-label="has a problem">!</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      <FormSection n={active + 1} title={step.title}>
-        {step.content}
-      </FormSection>
-
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => go(active - 1)} disabled={active === 0} style={{ ...navBtn, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", opacity: active === 0 ? 0.45 : 1, cursor: active === 0 ? "default" : "pointer" }}>
-          ← Back
-        </button>
-        <span style={{ fontSize: 12, color: "var(--muted)" }}>
-          Section {active + 1} of {steps.length}
-        </span>
-        <button type="button" onClick={() => go(active + 1)} disabled={active === steps.length - 1} style={{ ...navBtn, background: "var(--card)", border: "1px solid var(--marigold-deep)", color: "var(--marigold-deep)", opacity: active === steps.length - 1 ? 0.45 : 1, cursor: active === steps.length - 1 ? "default" : "pointer" }}>
-          Next →
-        </button>
-      </div>
+    <div ref={rootRef} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 440px), 1fr))", gridAutoFlow: "row dense", gap: 16, alignItems: "start" }}>
+      {steps.map((st, i) => (
+        <div key={st.id} style={{ gridColumn: WIDE.has(st.id) ? "1 / -1" : undefined, gridRow: st.id === "health" ? "span 2" : undefined, border: "1px solid var(--line)", borderRadius: 12, padding: 16, minWidth: 0, background: "var(--card)" }}>
+          <FormSection n={i + 1} title={st.title} bare>
+            {st.content}
+          </FormSection>
+        </div>
+      ))}
     </div>
   );
 }
