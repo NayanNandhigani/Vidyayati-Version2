@@ -20,7 +20,7 @@ export default async function NewStudentPage() {
         Add Student
       </div>
       <p style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 0, marginBottom: 22 }}>Enrol a new student into a class.</p>
-      <div className="card" style={{ padding: 24, maxWidth: 700 }}>
+      <div className="card" style={{ padding: 24 }}>
         {classes.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>Add a class first (Academic Management → Classes &amp; Sections), then you can enrol students into it.</p>
         ) : (

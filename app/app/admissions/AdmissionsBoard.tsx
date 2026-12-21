@@ -10,6 +10,7 @@ import { initials } from "@/lib/format";
 import { advanceToApplication, deleteEnquiry, updateEnquiryCore, type EnquiryCoreFields } from "./actions";
 import { rejectAdmission } from "./depth-actions";
 import { unwrap } from "@/lib/unwrap";
+import Modal from "@/components/Modal";
 
 type Enquiry = {
   id: string;
@@ -64,9 +65,23 @@ export default function AdmissionsBoard({
   // Same grouping as the columns below, so every count matches its list.
   const counts = pipelineCounts(enquiries);
 
-  function move(id: string) {
+  // Moving an enquiry to Applications first shows its details in a
+  // read-only popup to confirm (Nayan, 2026-12-21).
+  const [confirmMoveId, setConfirmMoveId] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const confirming = enquiries.find((e) => e.id === confirmMoveId) ?? null;
+
+  function confirmMove() {
+    if (!confirming) return;
+    const id = confirming.id;
     startTransition(async () => {
-      await advanceToApplication(id);
+      try {
+        await advanceToApplication(id);
+        setConfirmMoveId(null);
+        setMoveError(null);
+      } catch (err) {
+        setMoveError(friendlyError(err, "Couldn't move this enquiry. Please try again."));
+      }
     });
   }
 
@@ -102,7 +117,10 @@ export default function AdmissionsBoard({
               </div>
               {items.map((e) =>
                 col.key === "ENQUIRY" ? (
-                  <EnquiryCard key={e.id} e={e} classes={classes} canEdit={canEdit} expanded={expandedId === e.id} onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)} onMove={() => move(e.id)} pending={pending} />
+                  <EnquiryCard key={e.id} e={e} classes={classes} canEdit={canEdit} expanded={expandedId === e.id} onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)} onMove={() => {
+                    setMoveError(null);
+                    setConfirmMoveId(e.id);
+                  }} pending={pending} />
                 ) : (
                   <OtherCard key={e.id} e={e} canEdit={canEdit} isAdmin={isAdmin} />
                 )
@@ -112,7 +130,58 @@ export default function AdmissionsBoard({
           );
         })}
       </div>
+
+      {confirming && (
+        <Modal title="Move to Applications?" subtitle="Check the student's details before moving. The application form opens with these filled in." onClose={() => setConfirmMoveId(null)} width={560}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px 18px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 10, padding: 14 }}>
+              <MoveDetail label="Student name" value={confirming.applicantName} />
+              <MoveDetail label="Class applied for" value={confirming.classApplied} />
+              <MoveDetail label="Date of birth" value={confirming.dob ? formatIST(confirming.dob, { day: "2-digit", month: "short", year: "numeric" }) : null} mono />
+              <MoveDetail label="Gender" value={confirming.gender ? confirming.gender[0] + confirming.gender.slice(1).toLowerCase() : null} />
+              <MoveDetail label="Parent name" value={confirming.parentName} />
+              <MoveDetail label="Contact number" value={confirming.parentContact} mono />
+              <MoveDetail label="Email" value={confirming.email} />
+              <MoveDetail label="Enquiry source" value={confirming.enquirySource} />
+              <MoveDetail label="Address" value={confirming.address} wide />
+              {confirming.notes && <MoveDetail label="Notes" value={confirming.notes} wide />}
+            </dl>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setExpandedId(confirming.id);
+                  setConfirmMoveId(null);
+                }}
+                style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)", cursor: "pointer" }}
+              >
+                Something wrong? Edit the enquiry first
+              </button>
+            )}
+            {moveError && <div style={{ fontSize: 12, color: "var(--critical)" }}>{moveError}</div>}
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setConfirmMoveId(null)} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "9px 18px", fontSize: 13, fontWeight: 700, color: "var(--ink)", cursor: "pointer" }}>
+                Cancel
+              </button>
+              <button type="button" onClick={confirmMove} disabled={pending} style={{ background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 8, padding: "9px 18px", fontSize: 13, fontWeight: 700, cursor: pending ? "default" : "pointer", opacity: pending ? 0.7 : 1 }}>
+                {pending ? "Moving…" : "Confirm and move"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
+  );
+}
+
+function MoveDetail({ label, value, mono, wide }: { label: string; value: string | null; mono?: boolean; wide?: boolean }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+      <dt style={{ fontSize: 11.5, color: "var(--muted)" }}>{label}</dt>
+      <dd className={mono ? "mono" : undefined} style={{ margin: 0, fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
+        {value || "—"}
+      </dd>
+    </div>
   );
 }
 
