@@ -33,6 +33,10 @@ export default function NewPlatformStaffForm() {
         Full name
         <input className="in" name="name" required placeholder="Arjun Malhotra" />
       </label>
+      <label className="field">
+        Email
+        <input className="in" type="email" name="email" required placeholder="arjun@vidyayati.com" />
+      </label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <label className="field">
           Username

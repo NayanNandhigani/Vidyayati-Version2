@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { PLATFORM_MODULES } from "@/lib/platform-modules";
 import { randomPasswordFields } from "@/lib/initial-password";
+import { validateEmail } from "@/lib/validation";
 
 // On success the new login's one-time password comes back here so the form
 // can show it to the Super Admin once. It is never stored in plain text.
@@ -26,6 +27,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
 
   const name = formData.get("name");
   const username = formData.get("username");
+  const email = formData.get("email");
   const phone = formData.get("phone");
   const title = formData.get("title");
   const department = formData.get("department");
@@ -33,10 +35,17 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
   if (typeof name !== "string" || !name.trim() || typeof username !== "string" || !username.trim()) {
     return { error: "Name and username are required." };
   }
+  // Email is required for platform staff (Nayan, 2026-12-21).
+  if (typeof email !== "string" || !email.trim()) return { error: "Email is required." };
+  const emailError = validateEmail(email);
+  if (emailError) return { error: emailError };
+  const normalizedEmail = email.trim().toLowerCase();
 
   const normalizedUsername = username.trim().toLowerCase();
   const existing = await db.user.findUnique({ where: { username: normalizedUsername } });
   if (existing) return { error: "A user with this username already exists." };
+  const emailTaken = await db.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } });
+  if (emailTaken) return { error: "Another account already uses this email." };
 
   const { password, fields: passwordFields } = await randomPasswordFields();
 
@@ -44,6 +53,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
     data: {
       name: name.trim(),
       username: normalizedUsername,
+      email: normalizedEmail,
       phone: typeof phone === "string" && phone ? phone : null,
       role: "PLATFORM_STAFF",
       ...passwordFields,

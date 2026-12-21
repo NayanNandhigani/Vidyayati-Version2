@@ -24,6 +24,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     staffId: u.platformStaffProfile?.id ?? null,
     name: u.name,
     username: u.username,
+    email: u.email,
     phone: u.phone,
     role: u.role as "SUPER_ADMIN" | "PLATFORM_STAFF",
     status: u.status,

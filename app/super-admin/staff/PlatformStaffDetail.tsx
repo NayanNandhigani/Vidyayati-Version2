@@ -21,6 +21,7 @@ export type PlatformStaffRow = {
   staffId: string | null; // null for a true Super Admin row (no PlatformStaffProfile)
   name: string;
   username: string;
+  email: string | null;
   phone: string | null;
   role: "SUPER_ADMIN" | "PLATFORM_STAFF";
   status: "ACTIVE" | "INACTIVE";
@@ -78,6 +79,7 @@ export default function PlatformStaffDetail({ staff, canManage }: { staff: Platf
         <SectionTitle>Contact</SectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 18px", marginBottom: 4 }}>
           <Field label="Username" value={staff.username} mono />
+          <Field label="Email" value={staff.email ?? "—"} />
           <Field label="Phone" value={staff.phone ?? "—"} mono />
           <Field label="Date joined" value={staff.dateJoined ? formatIST(staff.dateJoined, { day: "2-digit", month: "short", year: "numeric" }) : "—"} />
         </div>
