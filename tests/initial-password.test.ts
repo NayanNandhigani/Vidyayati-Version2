@@ -24,3 +24,22 @@ describe("password workflow", () => {
     expect(f).toMatchObject({ usesInitialPassword: true, mustChangePassword: true, setupTokenHash: null });
   });
 });
+
+describe("random passwords for platform staff", () => {
+  it("makes a different, readable password each time", async () => {
+    const { generateRandomPassword, RANDOM_PASSWORD_LENGTH } = await import("@/lib/random-password");
+    const a = generateRandomPassword();
+    const b = generateRandomPassword();
+    expect(a).toHaveLength(RANDOM_PASSWORD_LENGTH);
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/^[A-HJ-NP-Za-km-z2-9]+$/);
+  });
+  it("stores only the hash and makes them change it at first sign-in", async () => {
+    const { randomPasswordFields } = await import("@/lib/initial-password");
+    const { password, fields } = await randomPasswordFields();
+    expect(password).not.toBe(INITIAL_PASSWORD);
+    expect(fields.passwordHash).not.toContain(password);
+    expect(await bcrypt.compare(password, fields.passwordHash)).toBe(true);
+    expect(fields).toMatchObject({ usesInitialPassword: false, mustChangePassword: true, passwordChangedAt: null, setupTokenHash: null });
+  });
+});

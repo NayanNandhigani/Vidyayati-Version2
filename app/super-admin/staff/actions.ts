@@ -1,14 +1,16 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AccessLevel } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { PLATFORM_MODULES } from "@/lib/platform-modules";
-import { initialPasswordFields, resetToInitialPassword } from "@/lib/initial-password";
+import { randomPasswordFields } from "@/lib/initial-password";
+import { validateEmail } from "@/lib/validation";
 
-export type StaffFormState = { error?: string };
+// On success the new login's one-time password comes back here so the form
+// can show it to the Super Admin once. It is never stored in plain text.
+export type StaffFormState = { error?: string; created?: { userId: string; name: string; username: string; password: string } };
 export type FormState = { error?: string; success?: boolean };
 
 async function requireSuperAdmin() {
@@ -25,6 +27,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
 
   const name = formData.get("name");
   const username = formData.get("username");
+  const email = formData.get("email");
   const phone = formData.get("phone");
   const title = formData.get("title");
   const department = formData.get("department");
@@ -32,20 +35,28 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
   if (typeof name !== "string" || !name.trim() || typeof username !== "string" || !username.trim()) {
     return { error: "Name and username are required." };
   }
+  // Email is required for platform staff (Nayan, 2026-12-21).
+  if (typeof email !== "string" || !email.trim()) return { error: "Email is required." };
+  const emailError = validateEmail(email);
+  if (emailError) return { error: emailError };
+  const normalizedEmail = email.trim().toLowerCase();
 
   const normalizedUsername = username.trim().toLowerCase();
   const existing = await db.user.findUnique({ where: { username: normalizedUsername } });
   if (existing) return { error: "A user with this username already exists." };
+  const emailTaken = await db.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } });
+  if (emailTaken) return { error: "Another account already uses this email." };
 
-  const initialPassword = await initialPasswordFields();
+  const { password, fields: passwordFields } = await randomPasswordFields();
 
   const user = await db.user.create({
     data: {
       name: name.trim(),
       username: normalizedUsername,
+      email: normalizedEmail,
       phone: typeof phone === "string" && phone ? phone : null,
       role: "PLATFORM_STAFF",
-      ...initialPassword,
+      ...passwordFields,
       platformStaffProfile: {
         create: {
           title: typeof title === "string" && title ? title : null,
@@ -58,7 +69,7 @@ export async function createPlatformStaff(_prevState: StaffFormState, formData: 
   });
 
   revalidatePath("/super-admin/staff");
-  redirect(`/super-admin/staff?staff=${user.id}`);
+  return { created: { userId: user.id, name: user.name, username: user.username, password } };
 }
 
 export async function cyclePlatformPermission(staffId: string, moduleName: string) {
@@ -93,13 +104,14 @@ export async function togglePlatformStaffStatus(userId: string): Promise<FormSta
   return { success: true };
 }
 
-/** Puts a platform staff login back on the initial password (Super Admin only; not for Super Admin accounts). */
-export async function resetPlatformStaffPassword(userId: string): Promise<{ error?: string }> {
+/** Gives a platform staff login a new random password, returned once to show the Super Admin (Super Admin only; not for Super Admin accounts). */
+export async function resetPlatformStaffPassword(userId: string): Promise<{ error?: string; password?: string }> {
   const session = await auth();
   if (session?.user.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can reset passwords." };
   const user = await db.user.findFirst({ where: { id: userId, schoolId: null, role: "PLATFORM_STAFF" }, select: { id: true } });
   if (!user) return { error: "That platform staff account wasn't found." };
-  await resetToInitialPassword(user.id);
+  const { password, fields } = await randomPasswordFields();
+  await db.user.update({ where: { id: user.id }, data: fields });
   revalidatePath("/super-admin/staff");
-  return {};
+  return { password };
 }

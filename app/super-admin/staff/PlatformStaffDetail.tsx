@@ -7,9 +7,8 @@ import { initials } from "@/lib/format";
 import { avatarColorFor } from "@/lib/academic";
 import type { AccessLevel } from "@prisma/client";
 import { PLATFORM_MODULES } from "@/lib/platform-modules";
-import { cyclePlatformPermission, togglePlatformStaffStatus, resetPlatformStaffPassword } from "./actions";
-import LoginCredentials from "@/components/LoginCredentials";
-import type { PasswordStatus } from "@/lib/initial-password-value";
+import { cyclePlatformPermission, togglePlatformStaffStatus } from "./actions";
+import PlatformStaffLogin, { type PlatformLoginState } from "./PlatformStaffLogin";
 
 const LEVEL_STYLE: Record<AccessLevel, { bg: string; fg: string; label: string }> = {
   NONE: { bg: "var(--line)", fg: "var(--faint)", label: "No access" },
@@ -22,13 +21,14 @@ export type PlatformStaffRow = {
   staffId: string | null; // null for a true Super Admin row (no PlatformStaffProfile)
   name: string;
   username: string;
+  email: string | null;
   phone: string | null;
   role: "SUPER_ADMIN" | "PLATFORM_STAFF";
   status: "ACTIVE" | "INACTIVE";
   title: string | null;
   department: string | null;
   dateJoined: string | null;
-  passwordStatus: PasswordStatus;
+  loginState: PlatformLoginState;
   permissions: Record<string, AccessLevel>;
 };
 
@@ -79,13 +79,14 @@ export default function PlatformStaffDetail({ staff, canManage }: { staff: Platf
         <SectionTitle>Contact</SectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 18px", marginBottom: 4 }}>
           <Field label="Username" value={staff.username} mono />
+          <Field label="Email" value={staff.email ?? "—"} />
           <Field label="Phone" value={staff.phone ?? "—"} mono />
           <Field label="Date joined" value={staff.dateJoined ? formatIST(staff.dateJoined, { day: "2-digit", month: "short", year: "numeric" }) : "—"} />
         </div>
 
         {staff.role === "PLATFORM_STAFF" && (
           <div style={{ margin: "16px 0 4px" }}>
-            <LoginCredentials username={staff.username} status={staff.passwordStatus} onReset={canManage ? () => resetPlatformStaffPassword(staff.userId) : undefined} />
+            <PlatformStaffLogin key={staff.userId} userId={staff.userId} username={staff.username} state={staff.loginState} canReset={canManage} />
           </div>
         )}
 
