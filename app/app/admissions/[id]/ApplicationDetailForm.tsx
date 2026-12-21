@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { AdmissionStage, AdmissionApprovalStatus } from "@prisma/client";
 import { updateApplicationDetails, submitForAdmitApproval, approveAdmissionWithFee, rejectAdmission, type ApplicationOtherFields } from "../depth-actions";
 import type { ProfileErrors, ProfileValues } from "@/lib/student-profile";
-import ProfileSectionsForm, { FormSection, formGrid } from "@/components/students/ProfileSectionsForm";
+import ProfileSectionsForm, { formGrid } from "@/components/students/ProfileSectionsForm";
 import { FieldError } from "@/components/form/FormMessages";
 import { todayIST } from "@/lib/ist";
 import { unwrap } from "@/lib/unwrap";
@@ -154,8 +154,13 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
         errors={fieldErrors}
         today={todayIST()}
         disabled={disabled}
-      >
-        <FormSection n={8} title="Other details">
+        extraSections={[
+          {
+            id: "other",
+            title: "Other details",
+            errorKeys: ["religionCategory", "annualIncome", "guardianName", "contactNumber2", "currentAddress"],
+            content: (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={formGrid}>
             <label className="field" style={{ minWidth: 0 }}>
               <span>Category</span>
@@ -190,8 +195,11 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
             <textarea className="in" rows={2} maxLength={500} value={other.currentAddress} onChange={(e) => setOtherField("currentAddress", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.currentAddress} />
             <FieldError message={fieldErrors.currentAddress} />
           </label>
-        </FormSection>
-      </ProfileSectionsForm>
+        </div>
+            ),
+          },
+        ]}
+      />
 
       {!disabled && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", borderTop: "1px solid var(--line)", paddingTop: 16 }}>

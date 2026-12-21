@@ -755,5 +755,5 @@ of birth and shown only on the profile. Aadhaar numbers (student and both
 parents) are stored and shown in full. Moving an enquiry to Applications
 first shows its details in a read-only confirm popup. Approving an
 admission now copies everything on the application onto the new Student.
-Migration `20261221000000_student_admission_sections` only adds nullable
+Migration `20261221100000_student_admission_sections` only adds nullable
 columns to `students` and `admission_enquiries`.

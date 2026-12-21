@@ -6,7 +6,7 @@ import type { ProfileErrors, ProfileValues } from "@/lib/student-profile";
 import { STUDENT_CATEGORIES } from "@/lib/indian";
 import { classAgeWarning } from "@/lib/validation";
 import { FieldError } from "@/components/form/FormMessages";
-import ProfileSectionsForm, { FormSection, formGrid } from "./ProfileSectionsForm";
+import ProfileSectionsForm, { formGrid } from "./ProfileSectionsForm";
 
 // The student detail inputs shared by "Add student" and the profile's
 // "Edit details": the seven sections Nayan specified (2026-12-21), then
@@ -54,8 +54,13 @@ export default function StudentDetailsFields({
             {ageWarning && <div style={{ gridColumn: "1 / -1", fontSize: 12, fontWeight: 600, color: "var(--warn)" }}>{ageWarning}</div>}
           </>
         }
-      >
-        <FormSection n={8} title="Other details">
+        extraSections={[
+          {
+            id: "other",
+            title: "Other details",
+            errorKeys: ["guardianName", "primaryMobile", "email", "apaarId", "category", "previousSchoolName", "admissionDate", "rollNumber", "address", "medicalNotes"],
+            content: (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={formGrid}>
             {text("guardianName", <>Guardian&apos;s name</>, { maxLength: 80 })}
             {text("primaryMobile", <>Primary mobile</>, { inputMode: "tel", maxLength: 16, placeholder: "98765 43210", className: "in mono" })}
@@ -94,8 +99,12 @@ export default function StudentDetailsFields({
             <input type="checkbox" checked={value.rteQuota} onChange={(e) => set("rteQuota", e.target.checked)} />
             Admitted under the RTE quota
           </label>
-        </FormSection>
-      </ProfileSectionsForm>
+        </div>
+            ),
+          },
+        ]}
+        studentErrorKeys={["classId"]}
+      />
     </div>
   );
 }
