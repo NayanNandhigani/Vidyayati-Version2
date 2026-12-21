@@ -4,32 +4,28 @@ import { friendlyError } from "@/lib/friendly-error";
 import { toast } from "@/components/Toaster";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import type { Gender, AdmissionStage, AdmissionApprovalStatus } from "@prisma/client";
-import { updateApplicationDetails, submitForAdmitApproval, approveAdmissionWithFee, rejectAdmission, type ApplicationFields } from "../depth-actions";
+import type { AdmissionStage, AdmissionApprovalStatus } from "@prisma/client";
+import { updateApplicationDetails, submitForAdmitApproval, approveAdmissionWithFee, rejectAdmission, type ApplicationOtherFields } from "../depth-actions";
+import type { ProfileErrors, ProfileValues } from "@/lib/student-profile";
+import ProfileSectionsForm, { formGrid } from "@/components/students/ProfileSectionsForm";
+import { FieldError } from "@/components/form/FormMessages";
+import { todayIST } from "@/lib/ist";
 import { unwrap } from "@/lib/unwrap";
 import InitialLoginNotice from "@/components/InitialLoginNotice";
 
-type Enquiry = ApplicationFields & {
+type Enquiry = {
   id: string;
   applicantName: string;
   parentContact: string;
   classApplied: string;
   stage: AdmissionStage;
   approvalStatus: AdmissionApprovalStatus;
-  parentName: string | null;
-  address: string | null;
+  profile: ProfileValues;
+  other: ApplicationOtherFields;
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ borderTop: "1px solid var(--line)", paddingTop: 16, marginTop: 4 }}>
-      <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--faint)", marginBottom: 12 }}>
-        {title}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{children}</div>
-    </div>
-  );
-}
+type OtherErrors = ProfileErrors & Partial<Record<keyof ApplicationOtherFields, string>>;
+
 function Row({ children }: { children: React.ReactNode }) {
   return <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>{children}</div>;
 }
@@ -45,35 +41,9 @@ type ClassOption = { id: string; grade: string; section: string; actualFee: numb
 
 export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdmin }: { enquiry: Enquiry; classes: ClassOption[]; canEdit: boolean; isAdmin: boolean }) {
   const [pending, startTransition] = useTransition();
-  const [fields, setFields] = useState<ApplicationFields>({
-    photoPath: enquiry.photoPath,
-    dob: enquiry.dob,
-    gender: enquiry.gender,
-    bloodGroup: enquiry.bloodGroup,
-    nationality: enquiry.nationality,
-    caste: enquiry.caste,
-    religionCategory: enquiry.religionCategory,
-    motherTongue: enquiry.motherTongue,
-    studentAadhaarNumber: enquiry.studentAadhaarNumber,
-    fatherName: enquiry.fatherName,
-    motherName: enquiry.motherName,
-    guardianName: enquiry.guardianName,
-    fatherOccupation: enquiry.fatherOccupation,
-    motherOccupation: enquiry.motherOccupation,
-    contactNumber2: enquiry.contactNumber2,
-    annualIncome: enquiry.annualIncome,
-    email: enquiry.email,
-    parentAadhaarNumber: enquiry.parentAadhaarNumber,
-    permanentAddress: enquiry.permanentAddress,
-    currentAddress: enquiry.currentAddress,
-    pincode: enquiry.pincode,
-    allergiesConditions: enquiry.allergiesConditions,
-    emergencyContactName: enquiry.emergencyContactName,
-    emergencyContactNumber: enquiry.emergencyContactNumber,
-    familyDoctorContact: enquiry.familyDoctorContact,
-    udiseNumber: enquiry.udiseNumber,
-    penNumber: enquiry.penNumber,
-  });
+  const [profile, setProfile] = useState<ProfileValues>(enquiry.profile);
+  const [other, setOther] = useState<ApplicationOtherFields>(enquiry.other);
+  const [fieldErrors, setFieldErrors] = useState<OtherErrors>({});
   const [saved, setSaved] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -93,8 +63,8 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
   const actualFee = selectedClass?.actualFee ?? null;
   const scholarship = actualFee != null && chargedFee !== "" ? actualFee - Number(chargedFee) : null;
 
-  function set<K extends keyof ApplicationFields>(key: K, value: ApplicationFields[K]) {
-    setFields((f) => ({ ...f, [key]: value }));
+  function setOtherField<K extends keyof ApplicationOtherFields>(key: K, value: ApplicationOtherFields[K]) {
+    setOther((f) => ({ ...f, [key]: value }));
     setSaved(false);
   }
 
@@ -102,13 +72,19 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
 
   function save() {
     startTransition(async () => {
-      const res = await updateApplicationDetails(enquiry.id, fields);
-      if (res.error) {
-        setSaveError(res.error);
+      try {
+        const res = await updateApplicationDetails(enquiry.id, profile, other);
+        setFieldErrors(res.fieldErrors ?? {});
+        if (res.error) {
+          setSaveError(res.error);
+          setSaved(false);
+        } else {
+          setSaveError(null);
+          setSaved(true);
+        }
+      } catch (e) {
+        setSaveError(friendlyError(e, "The application wasn't saved. Please try again."));
         setSaved(false);
-      } else {
-        setSaveError(null);
-        setSaved(true);
       }
     });
   }
@@ -169,158 +145,61 @@ export default function ApplicationDetailForm({ enquiry, classes, canEdit, isAdm
         </div>
       </div>
 
-      <Section title="Student">
-        <Row>
+      <ProfileSectionsForm
+        value={profile}
+        onChange={(next) => {
+          setProfile(next);
+          setSaved(false);
+        }}
+        errors={fieldErrors}
+        today={todayIST()}
+        disabled={disabled}
+        extraSections={[
+          {
+            id: "other",
+            title: "Other details",
+            errorKeys: ["religionCategory", "annualIncome", "guardianName", "contactNumber2", "currentAddress"],
+            content: (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={formGrid}>
+            <label className="field" style={{ minWidth: 0 }}>
+              <span>Category</span>
+              <select className="in" value={other.religionCategory} onChange={(e) => setOtherField("religionCategory", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.religionCategory}>
+                <option value="">Not specified</option>
+                <option>General</option>
+                <option>OBC</option>
+                <option>SC</option>
+                <option>ST</option>
+                <option>EWS</option>
+              </select>
+              <FieldError message={fieldErrors.religionCategory} />
+            </label>
+            <label className="field" style={{ minWidth: 0 }}>
+              <span>Annual income</span>
+              <input className="in" maxLength={40} value={other.annualIncome} onChange={(e) => setOtherField("annualIncome", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.annualIncome} />
+              <FieldError message={fieldErrors.annualIncome} />
+            </label>
+            <label className="field" style={{ minWidth: 0 }}>
+              <span>Guardian&apos;s name <span style={{ fontWeight: 400, color: "var(--muted)" }}>(if different)</span></span>
+              <input className="in" maxLength={80} value={other.guardianName} onChange={(e) => setOtherField("guardianName", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.guardianName} />
+              <FieldError message={fieldErrors.guardianName} />
+            </label>
+            <label className="field" style={{ minWidth: 0 }}>
+              <span>Contact number 2</span>
+              <input className="in mono" inputMode="tel" maxLength={16} value={other.contactNumber2} onChange={(e) => setOtherField("contactNumber2", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.contactNumber2} />
+              <FieldError message={fieldErrors.contactNumber2} />
+            </label>
+          </div>
           <label className="field">
-            Date of birth
-            <input className="in mono" type="date" value={fields.dob ?? ""} onChange={(e) => set("dob", e.target.value || null)} disabled={disabled} />
+            <span>Current / correspondence address <span style={{ fontWeight: 400, color: "var(--muted)" }}>(if different)</span></span>
+            <textarea className="in" rows={2} maxLength={500} value={other.currentAddress} onChange={(e) => setOtherField("currentAddress", e.target.value)} disabled={disabled} aria-invalid={!!fieldErrors.currentAddress} />
+            <FieldError message={fieldErrors.currentAddress} />
           </label>
-          <label className="field">
-            Gender
-            <select className="in" value={fields.gender ?? ""} onChange={(e) => set("gender", (e.target.value || null) as Gender | null)} disabled={disabled}>
-              <option value="">—</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-              <option value="OTHER">Other</option>
-            </select>
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Blood group
-            <input className="in" value={fields.bloodGroup ?? ""} onChange={(e) => set("bloodGroup", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Nationality
-            <input className="in" value={fields.nationality ?? ""} onChange={(e) => set("nationality", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Caste
-            <input className="in" value={fields.caste ?? ""} onChange={(e) => set("caste", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Religion/Category
-            <select className="in" value={fields.religionCategory ?? ""} onChange={(e) => set("religionCategory", e.target.value || null)} disabled={disabled}>
-              <option value="">—</option>
-              <option>General</option>
-              <option>OBC</option>
-              <option>SC</option>
-              <option>ST</option>
-              <option>EWS</option>
-            </select>
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Mother tongue
-            <input className="in" value={fields.motherTongue ?? ""} onChange={(e) => set("motherTongue", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Aadhaar number (student)
-            <input className="in mono" value={fields.studentAadhaarNumber ?? ""} onChange={(e) => set("studentAadhaarNumber", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-      </Section>
-
-      <Section title="Parent/Guardian">
-        <Row>
-          <label className="field">
-            Father's name
-            <input className="in" value={fields.fatherName ?? ""} onChange={(e) => set("fatherName", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Mother's name
-            <input className="in" value={fields.motherName ?? ""} onChange={(e) => set("motherName", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Guardian's name <span style={{ fontWeight: 400, color: "var(--muted)" }}>(if applicable)</span>
-            <input className="in" value={fields.guardianName ?? ""} onChange={(e) => set("guardianName", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Contact number 2
-            <input className="in mono" value={fields.contactNumber2 ?? ""} onChange={(e) => set("contactNumber2", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Father's occupation
-            <input className="in" value={fields.fatherOccupation ?? ""} onChange={(e) => set("fatherOccupation", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Mother's occupation
-            <input className="in" value={fields.motherOccupation ?? ""} onChange={(e) => set("motherOccupation", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <Row>
-          <label className="field">
-            Annual income
-            <input className="in" value={fields.annualIncome ?? ""} onChange={(e) => set("annualIncome", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Email address
-            <input className="in" type="email" value={fields.email ?? ""} onChange={(e) => set("email", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <label className="field">
-          Aadhaar number (parents)
-          <input className="in mono" value={fields.parentAadhaarNumber ?? ""} onChange={(e) => set("parentAadhaarNumber", e.target.value || null)} disabled={disabled} style={{ maxWidth: 260 }} />
-        </label>
-      </Section>
-
-      <Section title="Address">
-        <Row>
-          <label className="field">
-            Permanent address
-            <textarea className="in" rows={2} value={fields.permanentAddress ?? ""} onChange={(e) => set("permanentAddress", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Current/correspondence address
-            <textarea className="in" rows={2} value={fields.currentAddress ?? ""} onChange={(e) => set("currentAddress", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <label className="field">
-          Pincode
-          <input className="in mono" value={fields.pincode ?? ""} onChange={(e) => set("pincode", e.target.value || null)} disabled={disabled} style={{ maxWidth: 140 }} />
-        </label>
-      </Section>
-
-      <Section title="Health / emergency">
-        <label className="field">
-          Known allergies/medical conditions
-          <textarea className="in" rows={2} value={fields.allergiesConditions ?? ""} onChange={(e) => set("allergiesConditions", e.target.value || null)} disabled={disabled} />
-        </label>
-        <Row>
-          <label className="field">
-            Emergency contact name
-            <input className="in" value={fields.emergencyContactName ?? ""} onChange={(e) => set("emergencyContactName", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            Emergency contact number
-            <input className="in mono" value={fields.emergencyContactNumber ?? ""} onChange={(e) => set("emergencyContactNumber", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-        <label className="field">
-          Family doctor contact
-          <input className="in mono" value={fields.familyDoctorContact ?? ""} onChange={(e) => set("familyDoctorContact", e.target.value || null)} disabled={disabled} style={{ maxWidth: 260 }} />
-        </label>
-      </Section>
-
-      <Section title="Academic reference details">
-        <Row>
-          <label className="field">
-            UDISE Number
-            <input className="in mono" value={fields.udiseNumber ?? ""} onChange={(e) => set("udiseNumber", e.target.value || null)} disabled={disabled} />
-          </label>
-          <label className="field">
-            PEN Number
-            <input className="in mono" value={fields.penNumber ?? ""} onChange={(e) => set("penNumber", e.target.value || null)} disabled={disabled} />
-          </label>
-        </Row>
-      </Section>
+        </div>
+            ),
+          },
+        ]}
+      />
 
       {!disabled && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", borderTop: "1px solid var(--line)", paddingTop: 16 }}>

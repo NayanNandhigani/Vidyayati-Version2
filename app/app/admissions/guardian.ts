@@ -8,6 +8,8 @@ type EnquiryLike = {
   guardianName: string | null;
   parentContact: string;
   email: string | null;
+  fatherEmail?: string | null;
+  motherEmail?: string | null;
 };
 
 /**
@@ -28,5 +30,5 @@ export async function createGuardianAccountForEnquiry(
   const relation: "FATHER" | "MOTHER" | "GUARDIAN" =
     name === enquiry.fatherName?.trim() ? "FATHER" : name === enquiry.motherName?.trim() ? "MOTHER" : "GUARDIAN";
 
-  return findOrLinkGuardian(sdb, studentId, { name, phone: enquiry.parentContact, email: enquiry.email, relation });
+  return findOrLinkGuardian(sdb, studentId, { name, phone: enquiry.parentContact, email: (relation === "MOTHER" ? enquiry.motherEmail : relation === "FATHER" ? enquiry.fatherEmail : null) || enquiry.email, relation });
 }

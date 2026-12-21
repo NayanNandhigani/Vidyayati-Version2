@@ -14,6 +14,8 @@ import AddGuardianForm from "./AddGuardianForm";
 import StudentFeeAllocationPanel from "./StudentFeeAllocationPanel";
 import { formatINR } from "@/lib/format";
 import { formatDateIST, formatIST } from "@/lib/ist";
+import type { ProfileValues } from "@/lib/student-profile";
+import ProfileSectionsView, { ViewGrid, ViewItem, ViewSection } from "@/components/students/ProfileSectionsView";
 
 type StudentDetail = {
   id: string;
@@ -28,21 +30,20 @@ type StudentDetail = {
   } | null;
   attendance: { date: Date; status: AttendanceStatus }[];
   feePayments: { amount: number; paidOn: Date }[];
+  profile: ProfileValues;
+  age: number | null;
   details: {
-    fatherName: string | null;
-    motherName: string | null;
     guardianName: string | null;
     primaryMobile: string | null;
     email: string | null;
     address: string | null;
-    aadhaar: string | null; // already masked
     apaarId: string | null;
     category: string | null;
-    religion: string | null;
-    bloodGroup: string | null;
     previousSchoolName: string | null;
     admissionDate: Date | null;
     rteQuota: boolean;
+    medicalNotes: string | null;
+    rollNumber: string | null;
   };
 };
 
@@ -179,27 +180,25 @@ export default function ProfileTabs({
 
       <div>
         {tab === "Profile" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, fontSize: 13.5, maxWidth: 560 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
-              <Row label="Date of birth" value={student.dob ? formatDateIST(student.dob) : "—"} />
-              <Row label="Gender" value={student.gender ? student.gender[0] + student.gender.slice(1).toLowerCase() : "—"} />
-              <Row label="Admission number" value={student.admissionNo} mono />
-              <Row label="Class" value={`${student.class.grade}-${student.class.section}`} mono />
-              <Row label="Admission date" value={student.details.admissionDate ? formatDateIST(student.details.admissionDate) : "—"} />
-              <Row label="Father's name" value={student.details.fatherName ?? "—"} />
-              <Row label="Mother's name" value={student.details.motherName ?? "—"} />
-              {student.details.guardianName && <Row label="Guardian's name" value={student.details.guardianName} />}
-              <Row label="Primary mobile" value={student.details.primaryMobile ? `+91 ${student.details.primaryMobile}` : "—"} mono />
-              <Row label="Email" value={student.details.email ?? "—"} />
-              <Row label="Address" value={student.details.address ?? "—"} />
-              <Row label="Aadhaar" value={student.details.aadhaar ?? "—"} mono />
-              <Row label="APAAR ID" value={student.details.apaarId ?? "—"} mono />
-              <Row label="Category" value={student.details.category ?? "—"} />
-              {student.details.religion && <Row label="Religion" value={student.details.religion} />}
-              <Row label="Blood group" value={student.details.bloodGroup ?? "—"} />
-              <Row label="Previous school" value={student.details.previousSchoolName ?? "—"} />
-              <Row label="RTE quota" value={student.details.rteQuota ? "Yes" : "No"} last />
-            </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, fontSize: 13.5 }}>
+            <ProfileSectionsView value={student.profile} age={student.age} className={`${student.class.grade}-${student.class.section}`}>
+              <ViewSection n={8} title="Other details">
+                <ViewGrid>
+                  <ViewItem label="Admission number" value={student.admissionNo} mono />
+                  <ViewItem label="Admission date" value={student.details.admissionDate ? formatDateIST(student.details.admissionDate) : "—"} />
+                  <ViewItem label="Roll number" value={student.details.rollNumber ?? "—"} mono />
+                  <ViewItem label="Guardian's name" value={student.details.guardianName ?? "—"} />
+                  <ViewItem label="Primary mobile" value={student.details.primaryMobile ? `+91 ${student.details.primaryMobile}` : "—"} mono />
+                  <ViewItem label="Primary email" value={student.details.email ?? "—"} />
+                  <ViewItem label="APAAR ID" value={student.details.apaarId ?? "—"} mono />
+                  <ViewItem label="Category" value={student.details.category ?? "—"} />
+                  <ViewItem label="Previous school" value={student.details.previousSchoolName ?? "—"} />
+                  <ViewItem label="RTE quota" value={student.details.rteQuota ? "Yes" : "No"} />
+                  <ViewItem label="Current / correspondence address" value={student.details.address ?? "—"} wide />
+                  {student.details.medicalNotes && <ViewItem label="Other medical notes" value={student.details.medicalNotes} wide />}
+                </ViewGrid>
+              </ViewSection>
+            </ProfileSectionsView>
 
             <div>
               <div style={{ fontSize: 11, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 9 }}>Parents / guardians</div>
