@@ -34,7 +34,7 @@ function formInput(formData: FormData): Record<string, string> {
 
 function failed(errors: FieldErrors, submit: boolean): StaffProfileFormState {
   const keys = Object.keys(errors);
-  const order = ["personal", "address", "identification", "employment", "payroll", "emergency", "documents", "other"];
+  const order = ["personal", "address", "identification", "employment", "payroll", "emergency", "documents"];
   const section = keys.map(sectionOfField).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
   return { error: `Please fix ${keys.length} ${keys.length === 1 ? "thing" : "things"} marked in red${submit ? " before you submit" : ""}.`, fieldErrors: errors, section };
 }
@@ -42,7 +42,6 @@ function failed(errors: FieldErrors, submit: boolean): StaffProfileFormState {
 /** Profile columns from a checked form. `self` leaves out what only the School Admin sets. */
 function profileData(c: SchoolStaffClean, mode: "add" | "edit" | "self") {
   const e = c.employee;
-  const o = c.other;
   const data: Prisma.StaffProfileUncheckedUpdateInput = {
     dob: e.dateOfBirth ? parseDateOnly(e.dateOfBirth) : null,
     gender: genderToEnum(e.gender),
@@ -65,20 +64,6 @@ function profileData(c: SchoolStaffClean, mode: "add" | "edit" | "self") {
     emergencyRelation: e.emergencyRelation,
     emergencyContactPhone: e.emergencyPhone,
     uanNumber: e.uanNumber,
-    bloodGroup: o.bloodGroup,
-    maritalStatus: o.maritalStatus,
-    nationality: o.nationality,
-    mobileAlternate: o.mobileAlternate,
-    driversLicenseNo: o.driversLicenseNo,
-    qualifications: o.qualifications,
-    specialization: o.specialization,
-    teachingCertification: o.teachingCertification,
-    yearsOfExperience: o.yearsOfExperience,
-    previousEmployerName: o.previousEmployerName,
-    previousDesignation: o.previousDesignation,
-    bankName: o.bankName,
-    pfNumber: o.pfNumber,
-    esiNumber: o.esiNumber,
   };
   if (mode !== "self") {
     const m = c.employment;
@@ -90,10 +75,7 @@ function profileData(c: SchoolStaffClean, mode: "add" | "edit" | "self") {
       employmentType: m.employmentType,
       monthlySalary: m.monthlySalary,
       ...(m.staffCategory ? { staffCategory: m.staffCategory } : {}),
-      reportingManagerId: o.reportingManagerId,
-      workLocation: o.workLocation,
-      salaryPayGrade: o.salaryPayGrade,
-      shiftStart: o.shiftStart,
+      shiftStart: m.shiftStart,
     });
   }
   return data;
@@ -107,10 +89,6 @@ async function checkUnique(sdb: Awaited<ReturnType<typeof getScopedDb>>, c: Scho
   if (c.email && !errors.email) {
     const taken = await db.user.findFirst({ where: { email: c.email, ...(ids.userId ? { NOT: { id: ids.userId } } : {}) }, select: { id: true } });
     if (taken) errors.email = "This email is already used by another account.";
-  }
-  if (c.other.reportingManagerId && !errors.reportingManagerId) {
-    if (c.other.reportingManagerId === ids.staffId) errors.reportingManagerId = "A staff member can't report to themself.";
-    else if (!(await sdb.staffProfile.findFirst({ where: { id: c.other.reportingManagerId }, select: { id: true } }))) errors.reportingManagerId = "Choose a reporting manager from the list.";
   }
 }
 

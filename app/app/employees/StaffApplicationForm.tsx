@@ -8,7 +8,6 @@ import {
   EMPLOYMENT_TYPES,
   ID_PROOF_TYPES,
   INDIAN_STATES,
-  OTHER_FIELDS,
   PROFILE_STATUS_LABEL,
   RELATIONSHIPS,
   SCHOOL_GENDERS,
@@ -51,7 +50,6 @@ const SECTIONS = [
   { id: "payroll", label: "Payroll" },
   { id: "emergency", label: "Emergency contact" },
   { id: "documents", label: "Documents" },
-  { id: "other", label: "Other details" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -69,13 +67,12 @@ type Props = {
   staffName?: string;
   data: StaffFormData;
   documents: StaffFormDocument[];
-  managers: { id: string; name: string }[];
   profileStatus?: string;
   reviewNote?: string;
   initialSection?: string;
 };
 
-export default function StaffApplicationForm({ mode, staffId, staffName, data, documents, managers, profileStatus = "NOT_STARTED", reviewNote, initialSection }: Props) {
+export default function StaffApplicationForm({ mode, staffId, staffName, data, documents, profileStatus = "NOT_STARTED", reviewNote, initialSection }: Props) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<StaffProfileFormState>({});
@@ -163,7 +160,7 @@ export default function StaffApplicationForm({ mode, staffId, staffName, data, d
   }
 
   const tone = STATUS_TONE[profileStatus] ?? STATUS_TONE.NOT_STARTED;
-  const done = SECTIONS.filter((x) => x.id !== "other" && sectionComplete(values, x.id, docTypes)).length;
+  const done = SECTIONS.filter((x) => sectionComplete(values, x.id, docTypes)).length;
   const title = mode === "add" ? "Add staff" : isSelf ? "My profile" : `Edit profile${staffName ? `: ${staffName}` : ""}`;
   const submitLabel = mode === "add" ? "Add staff" : isSelf ? "Submit for review" : "Save and mark complete";
 
@@ -327,6 +324,7 @@ export default function StaffApplicationForm({ mode, staffId, staffName, data, d
                     <ReadOnly label="Department" value={data.department} />
                     <ReadOnly label="Staff type" value={STAFF_TYPES.find((t) => t.value === data.staffCategory)?.label ?? ""} />
                     <ReadOnly label="Login username" value={data.username} mono />
+                    <ReadOnly label="Shift start" value={data.shiftStart} mono />
                   </div>
                   <div className={s.note}>You can see these but can&apos;t change them.</div>
                 </>
@@ -376,6 +374,9 @@ export default function StaffApplicationForm({ mode, staffId, staffName, data, d
                     ) : (
                       <ReadOnly label="Login username" value={data.username} mono hint="Change it from the staff page's login panel." />
                     )}
+                    <Field label="Shift start" error={fe.shiftStart} hint="Check-ins after this time show as late">
+                      <input className="in mono" type="time" name="shiftStart" defaultValue={data.shiftStart} />
+                    </Field>
                   </div>
                   <div className={s.note}>Staff type decides teaching or non-teaching access. Non-teaching staff can&apos;t see student data.</div>
                 </>
@@ -488,53 +489,6 @@ export default function StaffApplicationForm({ mode, staffId, staffName, data, d
               </div>
             </Section>
 
-            <Section id="other" n={8} title="Other details" badge="Optional">
-              <div className={s.note}>More details the school keeps for staff. All optional.{isSelf ? " Some are set by your School Admin." : ""}</div>
-              <div className={s.grid3}>
-                {OTHER_FIELDS.map((f) => {
-                  const locked = isSelf && f.admin;
-                  if (locked) {
-                    const shown = f.kind === "manager" ? managers.find((m) => m.id === data[f.key])?.name ?? "" : data[f.key];
-                    return <ReadOnly key={f.key} label={f.label} value={shown} />;
-                  }
-                  return (
-                    <Field key={f.key} label={f.label} error={fe[f.key]} hint={f.hint}>
-                      {f.kind === "select" ? (
-                        <select className="in" name={f.key} defaultValue={data[f.key]}>
-                          <option value="">Choose…</option>
-                          {data[f.key] && !f.options!.includes(data[f.key]) && <option>{data[f.key]}</option>}
-                          {f.options!.map((o) => (
-                            <option key={o}>{o}</option>
-                          ))}
-                        </select>
-                      ) : f.kind === "manager" ? (
-                        <select className="in" name={f.key} defaultValue={data[f.key]}>
-                          <option value="">None</option>
-                          {managers
-                            .filter((m) => m.id !== staffId)
-                            .map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.name}
-                              </option>
-                            ))}
-                        </select>
-                      ) : f.kind === "textarea" ? (
-                        <textarea className="in" name={f.key} defaultValue={data[f.key]} rows={2} maxLength={300} />
-                      ) : (
-                        <input
-                          className={`in ${f.kind === "number" || f.kind === "time" || f.private ? "mono" : ""}`}
-                          name={f.key}
-                          type={f.kind === "time" ? "time" : "text"}
-                          inputMode={f.kind === "number" ? "numeric" : undefined}
-                          defaultValue={data[f.key]}
-                          maxLength={f.kind === "number" ? 2 : 120}
-                        />
-                      )}
-                    </Field>
-                  );
-                })}
-              </div>
-            </Section>
           </div>
 
           <div className={w.bar}>
@@ -559,7 +513,7 @@ export default function StaffApplicationForm({ mode, staffId, staffName, data, d
   );
 }
 
-const WIDE = new Set<SectionId>(["documents", "other"]);
+const WIDE = new Set<SectionId>(["documents"]);
 
 function Section({ id, n, title, badge, children }: { id: SectionId; n: number; title: string; badge?: string; children: React.ReactNode }) {
   // Wide sections take the full row; the others sit side by side when the
