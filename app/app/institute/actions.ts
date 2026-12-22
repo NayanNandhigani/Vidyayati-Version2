@@ -234,7 +234,8 @@ export async function setClassFeeDefault(grade: string, actualFee: number) {
 
 export type FeeInstalmentPlanTerm = FeePlanTerm;
 
-// Saves a grade's instalment plan (applied to every section/class in that
+// Saves a grade's Tuition instalment plan (bus fee terms are set in the
+// Transport section, app/app/transport/actions.ts) (applied to every section/class in that
 // grade for the current year, since FeeStructure is keyed by classId but
 // the admin thinks in terms of a grade) and immediately regenerates every
 // active student's FeeInstalment rows from it. Never overwrites or removes
@@ -242,9 +243,8 @@ export type FeeInstalmentPlanTerm = FeePlanTerm;
 // Returns problems as { error } rather than throwing: Next.js hides thrown
 // server-action messages in production, so the admin would only see a
 // generic failure.
-export async function saveFeeInstalmentPlan(grade: string, head: string, terms: FeeInstalmentPlanTerm[]): Promise<InstalmentPlanResult | { error: string }> {
+export async function saveFeeInstalmentPlan(grade: string, terms: FeeInstalmentPlanTerm[]): Promise<InstalmentPlanResult | { error: string }> {
   await requireAdmin();
-  const trimmedHead = head.trim() || "Tuition";
   if (terms.length === 0) return { error: "Add at least one instalment term." };
   for (const t of terms) {
     if (!t.term.trim()) return { error: "Every instalment needs a term name." };
@@ -256,7 +256,7 @@ export async function saveFeeInstalmentPlan(grade: string, head: string, terms: 
   const currentYear = await sdb.academicYear.findFirst({ where: { isCurrent: true } });
   if (!currentYear) return { error: "Set an active academic year in Settings first." };
 
-  const result = await applyFeePlan(sdb, currentYear.id, grade, trimmedHead, terms);
+  const result = await applyFeePlan(sdb, currentYear.id, grade, "Tuition", terms);
 
   revalidatePath("/app/institute");
   revalidatePath("/app/fees");

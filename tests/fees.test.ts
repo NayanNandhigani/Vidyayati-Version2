@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDues, checkPaymentLines, paymentLabel, splitProportionally, totalDues, transportTermAmounts, type InstalmentInput } from "@/lib/fee-dues";
+import { buildDues, busTermAmounts, checkPaymentLines, paymentLabel, splitProportionally, totalDues, type InstalmentInput } from "@/lib/fee-dues";
 import { computeDiscountAmount, spreadDiscount } from "@/lib/fee-discounts";
 
 const day = (d: string) => new Date(`${d}T00:00:00.000Z`);
@@ -13,16 +13,16 @@ const term = (over: Partial<InstalmentInput> = {}): InstalmentInput => ({
   ...over,
 });
 
-describe("route fee per year", () => {
+describe("bus fee per year", () => {
   it("costs the same for the year however many terms the class has", () => {
     for (const weights of [[1], [1, 1], [1, 1, 1], [5000, 3000, 4000, 1]]) {
       expect(splitProportionally(12000, weights).reduce((a, b) => a + b, 0)).toBe(12000);
     }
   });
-  it("splits the route fee by the plan, equally when the plan has no amounts, and uses the plan when the route has no fee", () => {
-    expect(transportTermAmounts(12000, [1, 2])).toEqual([4000, 8000]);
-    expect(transportTermAmounts(12000, [0, 0])).toEqual([6000, 6000]);
-    expect(transportTermAmounts(null, [500, 700])).toEqual([500, 700]);
+  it("splits the stop's fee equally over the bus terms, and bills nothing when the stop has no fee", () => {
+    expect(busTermAmounts(12000, 2)).toEqual([6000, 6000]);
+    expect(busTermAmounts(10000, 3)).toEqual([3333, 3333, 3334]);
+    expect(busTermAmounts(null, 2)).toEqual([0, 0]);
   });
 });
 

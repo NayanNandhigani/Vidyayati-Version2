@@ -317,7 +317,7 @@ export default function ProfileTabs({
             </div>
             <div style={{ fontSize: 11, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 9 }}>Fee details</div>
             {dues.length === 0 ? (
-              <div style={{ color: "var(--muted)", fontSize: 13, padding: "16px 0" }}>No fees yet. Set a Tuition or Transport plan in Academic Management → Fee Structure, or add a fee on the Fees page.</div>
+              <div style={{ color: "var(--muted)", fontSize: 13, padding: "16px 0" }}>No fees yet. Set Tuition terms in Academic Management → Fee Structure, bus fee terms in Transport → Bus fees, or add a fee on the Fees page.</div>
             ) : (
               <FeeDuesList dues={dues} />
             )}

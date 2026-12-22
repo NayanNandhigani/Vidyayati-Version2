@@ -101,7 +101,7 @@ export default async function FeesPage() {
 
       {feePlanCount === 0 && (
         <div className="card" style={{ padding: "12px 17px", fontSize: 13, color: "var(--muted)" }}>
-          No class has a Tuition or Transport plan yet, so only fees you add to students show here.{" "}
+          No Tuition or bus fee terms are set yet, so only fees you add to students show here.{" "}
           <Link href="/app/institute?panel=fees" style={{ fontWeight: 700, color: "var(--marigold-deep)", textDecoration: "none" }}>
             Go to Fee Structure
           </Link>

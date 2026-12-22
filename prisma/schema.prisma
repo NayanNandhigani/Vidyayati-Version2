@@ -2443,9 +2443,7 @@ model TransportRoute {
   vehicleId String?           @map("vehicle_id")
   vehicle   TransportVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
-  // A flat per-route transport fee — the "zone/distance-based fee slab"
-  // ask, modeled simply as one fee per route rather than a separate
-  // zone concept, since a route is already the natural grouping.
+  // Unused since 2026-12-22: the bus fee is set on each stop (TransportStop.feeAmount).
   feeAmount Decimal? @map("fee_amount") @db.Decimal(10, 2)
 
   // Which trip of its vehicle this route is (1, 2, ...). Routes on the same
@@ -2557,6 +2555,10 @@ model TransportStop {
   stopName   String         @map("stop_name")
   pickupTime DateTime?      @map("pickup_time") @db.Time
   sequence   Int
+
+  // What a student picked up here pays for the whole year (Nayan,
+  // 2026-12-22), split over the school's bus fee terms. Null = not billed.
+  feeAmount Decimal? @map("fee_amount") @db.Decimal(10, 2)
 
   assignments StudentTransportAssignment[]
 

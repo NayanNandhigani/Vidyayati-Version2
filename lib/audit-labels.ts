@@ -44,7 +44,7 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
           for (const s of await sdb.subject.findMany(where)) set(type, s.id, `Subject: ${s.name}`, "/app/institute?panel=subjects");
           break;
         case "FeeStructure":
-          for (const f of await sdb.feeStructure.findMany({ ...where, include: { class: true } })) set(type, f.id, `Fee plan: ${className(f.class)} · ${f.head} · ${f.term}`, "/app/institute?panel=fees");
+          for (const f of await sdb.feeStructure.findMany({ ...where, include: { class: true } })) set(type, f.id, `Fee plan: ${className(f.class)} · ${f.head} · ${f.term}`, f.head === "Transport" ? "/app/transport?tab=fees" : "/app/institute?panel=fees");
           break;
         case "FeeInstalment":
           for (const f of await sdb.feeInstalment.findMany({ ...where, include: { student: true, feeStructure: true } })) set(type, f.id, `Fee instalment: ${studentName(f.student)} · ${f.feeStructure.term} (${formatINR(f.amount)})`, `/app/students/${f.studentId}`);

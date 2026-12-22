@@ -129,8 +129,8 @@ export const FEATURE_REGISTRY = {
   },
   "transport.complianceAndFees": {
     module: "Transport",
-    label: "Vehicle/driver compliance & distance-based fees",
-    description: "License/insurance/fitness expiry tracking per route, and zone/distance-based transport fee slabs.",
+    label: "Vehicle/driver compliance",
+    description: "License/insurance/fitness expiry tracking per vehicle.",
   },
   "library.barcodesAndFines": {
     module: "Library",

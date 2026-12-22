@@ -852,9 +852,15 @@ Nayan's decisions are in `docs/PROJECT-RULES.md` section 6. How it works:
 - `lib/fee-sync.ts` stores each term's discount share. Call
   `syncStudentDiscounts` after any change to a discount, payment or
   instalment.
-- The Fee Structure page shows the rupee price of every instalment
-  (Nayan, 2026-12-22): one row for Tuition, one row per bus route for
-  Transport. It uses the same split functions as billing.
+- Bus fees are set up only in Transport (Nayan, 2026-12-22): a yearly fee
+  on each stop (`transport_stops.fee_amount`), split equally over one list
+  of terms for the whole school (Transport → Bus fees). The terms are
+  stored as `fee_structures` rows with head Transport on every class; a
+  class added later gets a copy when its first student is billed.
+  `transport_routes.fee_amount` is no longer read. Migration
+  `20261222140000_transport_stop_fee` copies each route's fee to its stops.
+- Fee Structure (Tuition) and Transport → Bus fees show the rupee price of
+  every instalment, using the same split functions as billing.
 - There are no automatic late fines (Nayan, 2026-12-22). The daily late
   fine and its settings are gone; a fine is added by hand as a fee.
   `schools.fee_late_fine_per_day` and `fee_late_fine_grace_days` remain

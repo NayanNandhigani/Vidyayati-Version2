@@ -62,15 +62,11 @@ export function splitProportionally(total: number, weights: number[]): number[] 
 }
 
 /**
- * What each Transport term costs a student on a route. The route's fee is
- * for the whole year (Nayan, 2026-12-22), shared out over the class's
- * Transport terms, so every student on a route pays the same total however
- * many terms their class has. A route with no fee set (null) falls back to
- * the plan's own amounts.
+ * What each bus fee term costs a student: their stop's yearly fee split
+ * equally over the terms. A stop with no fee set (null) bills nothing.
  */
-export function transportTermAmounts(routeFee: number | null, planAmounts: number[]): number[] {
-  if (routeFee == null) return planAmounts;
-  return splitProportionally(routeFee, planAmounts.some((a) => a > 0) ? planAmounts : planAmounts.map(() => 1));
+export function busTermAmounts(stopFee: number | null, termCount: number): number[] {
+  return splitProportionally(stopFee ?? 0, Array.from({ length: termCount }, () => 1));
 }
 
 const sum = (rows: { amount: Num }[]) => round2(rows.reduce((s, r) => s + Number(r.amount), 0));

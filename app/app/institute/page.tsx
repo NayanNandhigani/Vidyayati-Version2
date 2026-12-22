@@ -124,11 +124,9 @@ async function ClassesPanelData({ sdb, yearId, showCapacity, showCoTeacher, show
 }
 
 async function FeeStructurePanelData({ sdb, yearId }: { sdb: Awaited<ReturnType<typeof getScopedDb>>; yearId: string }) {
-  const [classes, feeDefaults, busRiders, routes] = await Promise.all([
+  const [classes, feeDefaults] = await Promise.all([
     sdb.class.findMany({ where: { yearId }, orderBy: [{ grade: "asc" }, { section: "asc" }] }),
     sdb.classFeeDefault.findMany({ where: { yearId } }),
-    sdb.studentTransportAssignment.findMany({ where: { student: { status: "ACTIVE", class: { yearId } } }, select: { student: { select: { class: { select: { grade: true } } } } } }),
-    sdb.transportRoute.findMany({ select: { id: true, name: true, feeAmount: true }, orderBy: { name: "asc" } }),
   ]);
 
   const feeByGrade = new Map(feeDefaults.map((f) => [f.grade, Number(f.actualFee)]));
@@ -142,28 +140,26 @@ async function FeeStructurePanelData({ sdb, yearId }: { sdb: Awaited<ReturnType<
   const grades = [...sectionCountByGrade.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
   const structures = await sdb.feeStructure.findMany({
-    where: { classId: { in: [...representativeClassIdByGrade.values()] } },
+    where: { classId: { in: [...representativeClassIdByGrade.values()] }, head: "Tuition" },
     orderBy: { dueDate: "asc" },
   });
   const classIdToGrade = new Map([...representativeClassIdByGrade.entries()].map(([grade, classId]) => [classId, grade]));
-  const plansByGrade = new Map<string, { head: string; term: string; amount: number; dueDate: string }[]>();
+  const plansByGrade = new Map<string, { term: string; amount: number; dueDate: string }[]>();
   for (const s of structures) {
     const grade = classIdToGrade.get(s.classId);
     if (!grade) continue;
     const list = plansByGrade.get(grade) ?? [];
-    list.push({ head: s.head, term: s.term, amount: Number(s.amount), dueDate: s.dueDate.toISOString().slice(0, 10) });
+    list.push({ term: s.term, amount: Number(s.amount), dueDate: s.dueDate.toISOString().slice(0, 10) });
     plansByGrade.set(grade, list);
   }
 
   return (
     <FeeStructurePanel
-      routes={routes.map((r) => ({ id: r.id, name: r.name, fee: r.feeAmount != null ? Number(r.feeAmount) : null }))}
       grades={grades.map((grade) => ({
         grade,
         sectionCount: sectionCountByGrade.get(grade) ?? 0,
         actualFee: feeByGrade.get(grade) ?? null,
         plan: plansByGrade.get(grade) ?? [],
-        busStudents: busRiders.filter((r) => r.student.class.grade === grade).length,
       }))}
     />
   );
