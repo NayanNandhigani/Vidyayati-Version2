@@ -866,3 +866,9 @@ The School Admin's "Access & Permissions" tab is removed.
 - Classes belong to an academic year, so class access is granted again when
   the new year's classes are created.
 - Migration `20261222120000_access_presets` is additive (three new tables).
+
+## 2026-12-22 — School staff form: old school-only fields removed
+- Nayan: "remove the old school fields if are not used". Section 8 "Other details" is gone from the Add staff / Edit / My profile form and the staff profile view.
+- Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.
+- Removed from the form: blood group, marital status, nationality, alternate mobile, reporting manager, work location, driving licence, qualifications, specialization, teaching certification, years of experience, previous employer/designation, pay grade, bank name, PF, ESI. None was read anywhere else in the app.
+- Database columns were NOT dropped (additive-only rule); old saved values stay untouched and are no longer shown or edited.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genderFromEnum, genderToEnum, sectionComplete, sectionOfField, validateOtherDetails, validateSchoolStaffForm } from "@/lib/school-staff-profile";
+import { genderFromEnum, genderToEnum, sectionComplete, sectionOfField, validateSchoolStaffForm } from "@/lib/school-staff-profile";
 
 const AADHAAR = "234123412346"; // passes the Verhoeff check; test data only
 
@@ -91,16 +91,15 @@ describe("validateSchoolStaffForm", () => {
   });
 });
 
-describe("validateOtherDetails", () => {
-  it("accepts the school's existing extra fields", () => {
-    const { errors, clean } = validateOtherDetails({ bloodGroup: "O+", maritalStatus: "Married", yearsOfExperience: "6", esiNumber: "1234567890", shiftStart: "08:30", pfNumber: "ap/hyd/12345" });
-    expect(errors).toEqual({});
-    expect(clean.yearsOfExperience).toBe(6);
-    expect(clean.pfNumber).toBe("AP/HYD/12345");
+describe("shift start", () => {
+  it("accepts a time and rejects a bad one", () => {
+    expect(validateSchoolStaffForm(form({ shiftStart: "08:30" }), { submit: true, mode: "add" }).clean.employment.shiftStart).toBe("08:30");
+    expect(validateSchoolStaffForm(form({ shiftStart: "25:00" }), { submit: true, mode: "add" }).errors.shiftStart).toBeTruthy();
   });
-  it("rejects bad values", () => {
-    const { errors } = validateOtherDetails({ bloodGroup: "Z", yearsOfExperience: "99", esiNumber: "12", shiftStart: "25:00", mobileAlternate: "12345" });
-    expect(Object.keys(errors).sort()).toEqual(["bloodGroup", "esiNumber", "mobileAlternate", "shiftStart", "yearsOfExperience"]);
+  it("ignores the old school-only fields", () => {
+    const { errors, clean } = validateSchoolStaffForm(form({ bloodGroup: "Z", pfNumber: "!!" }), { submit: true, mode: "add" });
+    expect(errors).toEqual({});
+    expect("other" in clean).toBe(false);
   });
 });
 
@@ -113,7 +112,7 @@ describe("helpers", () => {
   it("knows each field's section and when a section is complete", () => {
     expect(sectionOfField("bankIfsc")).toBe("payroll");
     expect(sectionOfField("username")).toBe("employment");
-    expect(sectionOfField("bloodGroup")).toBe("other");
+    expect(sectionOfField("shiftStart")).toBe("employment");
     expect(sectionComplete(form(), "address", [])).toBe(true);
     expect(sectionComplete(form(), "documents", ["PAN_CARD", "IDENTITY_PROOF"])).toBe(false);
   });

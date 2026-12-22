@@ -15,7 +15,7 @@ export default async function MyStaffProfilePage() {
   const sdb = await getScopedDb();
   const p = await sdb.staffProfile.findFirst({
     where: { userId: session.user.id },
-    include: { user: true, profileDocuments: true, reportingManager: { include: { user: { select: { name: true } } } } },
+    include: { user: true, profileDocuments: true },
   });
   if (!p) redirect("/app/dashboard");
 
@@ -26,7 +26,6 @@ export default async function MyStaffProfilePage() {
       staffName={p.user.name}
       data={staffFormData(p)}
       documents={staffFormDocuments(p)}
-      managers={p.reportingManager ? [{ id: p.reportingManager.id, name: p.reportingManager.user.name }] : []}
       profileStatus={p.profileStatus}
       reviewNote={p.profileReviewNote ?? ""}
     />
