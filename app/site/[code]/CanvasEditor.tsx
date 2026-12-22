@@ -58,7 +58,7 @@ export default function CanvasEditor({
       <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 24px", background: "#fff", borderBottom: "1px solid var(--line)", position: "sticky", top: 0, zIndex: 500 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
           <div className="disp" style={{ fontSize: 16 }}>
-            {schoolName} — editing your website
+            {schoolName} — editing website
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "4px 10px" }}>
             <span className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>

@@ -7,7 +7,8 @@ import { readUploadedFile } from "@/lib/storage";
 // Unlike website-assets/certificate-assets (deliberately public logos),
 // a student's photo is tied to a real named minor — this route requires
 // a session belonging to the exact same school as the path's schoolId
-// segment, matching the tenant-isolation rule in lib/tenant-db.ts.
+// segment, matching the tenant-isolation rule in lib/tenant-db.ts — or a
+// Super Admin, who designs the cards (lib/school-tools.ts).
 const SAFE_PATH = /^idcards\/([a-z0-9-]+)\/[A-Za-z0-9._-]+$/;
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -43,7 +44,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   if (!match) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   const session = await auth();
-  if (!session?.user.schoolId || session.user.schoolId !== match[1]) {
+  const allowed = session?.user.role === "SUPER_ADMIN" || (!!session?.user.schoolId && session.user.schoolId === match[1]);
+  if (!allowed) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 

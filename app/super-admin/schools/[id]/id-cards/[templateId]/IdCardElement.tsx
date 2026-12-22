@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import type { IdCardElementType } from "@prisma/client";
 import { renderIdCardText } from "@/lib/id-cards";
 import {
   updateIdCardElementBox,
@@ -11,38 +10,16 @@ import {
   deleteIdCardElement,
 } from "../../id-card-actions";
 import { FONT_FAMILIES } from "./shared";
+import { IdCardFigure, idCardTextStyle, type IdCardElementData } from "@/components/IdCardFace";
 
-export type IdCardElementData = {
-  id: string;
-  type: IdCardElementType;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  text: string | null;
-  imagePath: string | null;
-  fontSize: number | null;
-  fontFamily: string | null;
-  fontWeight: number | null;
-  italic: boolean;
-  textAlign: string | null;
-  color: string | null;
-  backgroundColor: string | null;
-  shapeKind: string | null;
-  borderColor: string | null;
-  borderWidth: number | null;
-  borderRadius: number | null;
-};
 
-function assetUrl(path: string) {
-  return `/api/id-card-assets/${path}`;
-}
 
 type Box = { x: number; y: number; width: number; height: number };
 type DragMode = { kind: "move" } | { kind: "resize"; handle: string };
 
 export default function IdCardElement({
   element,
+  schoolId,
   templateId,
   mergeCtx,
   photoUrl,
@@ -51,6 +28,7 @@ export default function IdCardElement({
   onSelect,
 }: {
   element: IdCardElementData;
+  schoolId: string;
   templateId: string;
   mergeCtx: Record<string, string>;
   photoUrl: string | null;
@@ -103,12 +81,12 @@ export default function IdCardElement({
     const drag = dragRef.current;
     dragRef.current = null;
     if (!drag || !liveBox) return;
-    startTransition(() => updateIdCardElementBox(templateId, element.id, liveBox));
+    startTransition(() => updateIdCardElementBox(schoolId, templateId, element.id, liveBox));
   }
 
   function commitText(newText: string) {
     if (newText !== (element.text ?? "")) {
-      startTransition(() => updateIdCardElementText(templateId, element.id, newText));
+      startTransition(() => updateIdCardElementText(schoolId, templateId, element.id, newText));
     }
   }
 
@@ -125,7 +103,7 @@ export default function IdCardElement({
     if (!file) return;
     const formData = new FormData();
     formData.set("image", file);
-    startTransition(() => replaceIdCardElementImage(templateId, element.id, formData));
+    startTransition(() => replaceIdCardElementImage(schoolId, templateId, element.id, formData));
   }
 
   const handles = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -141,38 +119,7 @@ export default function IdCardElement({
         onSelect();
       }}
     >
-      {element.type === "IMAGE" &&
-        (element.imagePath ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={assetUrl(element.imagePath)} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />
-        ) : (
-          <div style={{ width: "100%", height: "100%", background: "rgba(255,255,255,.5)", border: "1px dashed var(--line)", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "var(--muted)" }}>
-            Image
-          </div>
-        ))}
-
-      {element.type === "PHOTO" && (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            background: element.backgroundColor ?? "#e2e8f0",
-            border: element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? "#94765a"}` : "1px solid rgba(0,0,0,0.1)",
-            borderRadius: element.shapeKind === "circle" ? "50%" : element.borderRadius ?? 8,
-            overflow: "hidden",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} />
-          ) : (
-            <span style={{ fontSize: 10, color: "var(--muted)" }}>Photo</span>
-          )}
-        </div>
-      )}
+      <IdCardFigure element={element} mergeCtx={mergeCtx} photoUrl={photoUrl} />
 
       {element.type === "TEXT" && (
         <div
@@ -180,48 +127,12 @@ export default function IdCardElement({
           suppressContentEditableWarning
           onBlur={(e) => commitText(e.currentTarget.textContent ?? "")}
           style={{
-            width: "100%",
-            height: "100%",
-            fontSize: element.fontSize ?? 12,
-            color: element.color ?? "var(--ink)",
-            background: element.backgroundColor || "transparent",
-            fontFamily: element.fontFamily || "inherit",
-            fontWeight: element.fontWeight ?? 400,
-            fontStyle: element.italic ? "italic" : "normal",
-            textAlign: (element.textAlign as React.CSSProperties["textAlign"]) ?? "left",
-            outline: "none",
-            overflow: "hidden",
-            padding: element.backgroundColor ? 3 : 0,
-            boxSizing: "border-box",
-            borderRadius: 4,
+            ...idCardTextStyle(element),
             cursor: selected ? "text" : "move",
-            whiteSpace: "pre-wrap",
           }}
         >
           {selected ? element.text : renderIdCardText(element.text ?? "", mergeCtx)}
         </div>
-      )}
-
-      {element.type === "SHAPE" && (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            background: element.backgroundColor ?? "#e08a2c",
-            border: element.borderWidth ? `${element.borderWidth}px solid ${element.borderColor ?? "#e08a2c"}` : "none",
-            borderRadius: element.shapeKind === "circle" ? "50%" : element.borderRadius ?? 8,
-          }}
-        />
-      )}
-
-      {element.type === "BARCODE" && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/qrcode?data=${encodeURIComponent(renderIdCardText(element.text || "{{admissionNo}}", mergeCtx))}`}
-          alt=""
-          draggable={false}
-          style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none", background: "#fff", borderRadius: 4 }}
-        />
       )}
 
       {selected && (
@@ -285,7 +196,7 @@ export default function IdCardElement({
                 </select>
                 <select
                   value={element.fontFamily ?? ""}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { fontFamily: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { fontFamily: e.target.value }))}
                   title="Font"
                   style={{ fontSize: 10.5, borderRadius: 4, border: "none", padding: "3px 4px", maxWidth: 80 }}
                 >
@@ -297,7 +208,7 @@ export default function IdCardElement({
                 </select>
                 <select
                   value={element.fontSize ?? 12}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { fontSize: Number(e.target.value) }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { fontSize: Number(e.target.value) }))}
                   title="Size"
                   style={{ fontSize: 10.5, borderRadius: 4, border: "none", padding: "3px 4px" }}
                 >
@@ -309,7 +220,7 @@ export default function IdCardElement({
                 </select>
                 <select
                   value={element.fontWeight ?? 400}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { fontWeight: Number(e.target.value) }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { fontWeight: Number(e.target.value) }))}
                   title="Weight"
                   style={{ fontSize: 10.5, borderRadius: 4, border: "none", padding: "3px 4px" }}
                 >
@@ -325,7 +236,7 @@ export default function IdCardElement({
                   ))}
                 </select>
                 <span
-                  onClick={() => startTransition(() => updateIdCardElementStyle(templateId, element.id, { italic: !element.italic }))}
+                  onClick={() => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { italic: !element.italic }))}
                   title="Italic"
                   style={{ width: 20, height: 20, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontStyle: "italic", fontWeight: 700, fontSize: 11, color: element.italic ? "var(--ink)" : "#fff", background: element.italic ? "#fff" : "rgba(255,255,255,0.15)", cursor: "pointer" }}
                 >
@@ -334,7 +245,7 @@ export default function IdCardElement({
                 {(["left", "center", "right"] as const).map((align) => (
                   <span
                     key={align}
-                    onClick={() => startTransition(() => updateIdCardElementStyle(templateId, element.id, { textAlign: align }))}
+                    onClick={() => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { textAlign: align }))}
                     title={`Align ${align}`}
                     style={{ width: 20, height: 20, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 700, color: (element.textAlign ?? "left") === align ? "var(--ink)" : "#fff", background: (element.textAlign ?? "left") === align ? "#fff" : "rgba(255,255,255,0.15)", cursor: "pointer" }}
                   >
@@ -344,14 +255,14 @@ export default function IdCardElement({
                 <input
                   type="color"
                   value={element.color ?? "#17223b"}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { color: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { color: e.target.value }))}
                   title="Text color"
                   style={{ width: 20, height: 20, border: "none", padding: 0, background: "none" }}
                 />
                 <input
                   type="color"
                   value={element.backgroundColor || "#ffffff"}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { backgroundColor: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { backgroundColor: e.target.value }))}
                   title="Background color"
                   style={{ width: 20, height: 20, border: "none", padding: 0, background: "none" }}
                 />
@@ -383,7 +294,7 @@ export default function IdCardElement({
               <>
                 <select
                   value={element.shapeKind ?? "rectangle"}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { shapeKind: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { shapeKind: e.target.value }))}
                   title="Shape"
                   style={{ fontSize: 10.5, borderRadius: 4, border: "none", padding: "3px 4px" }}
                 >
@@ -393,20 +304,20 @@ export default function IdCardElement({
                 <input
                   type="color"
                   value={element.backgroundColor ?? "#e08a2c"}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { backgroundColor: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { backgroundColor: e.target.value }))}
                   title="Fill color"
                   style={{ width: 20, height: 20, border: "none", padding: 0, background: "none" }}
                 />
                 <input
                   type="color"
                   value={element.borderColor ?? "#94765a"}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { borderColor: e.target.value }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { borderColor: e.target.value }))}
                   title="Border color"
                   style={{ width: 20, height: 20, border: "none", padding: 0, background: "none" }}
                 />
                 <select
                   value={element.borderWidth ?? 0}
-                  onChange={(e) => startTransition(() => updateIdCardElementStyle(templateId, element.id, { borderWidth: Number(e.target.value) }))}
+                  onChange={(e) => startTransition(() => updateIdCardElementStyle(schoolId, templateId, element.id, { borderWidth: Number(e.target.value) }))}
                   title="Border width"
                   style={{ fontSize: 10.5, borderRadius: 4, border: "none", padding: "3px 4px" }}
                 >
@@ -419,7 +330,7 @@ export default function IdCardElement({
               </>
             )}
             <span
-              onClick={() => startTransition(() => deleteIdCardElement(templateId, element.id))}
+              onClick={() => startTransition(() => deleteIdCardElement(schoolId, templateId, element.id))}
               style={{ color: "#ff8a8a", fontSize: 11, fontWeight: 700, cursor: "pointer", marginLeft: 3 }}
             >
               Delete

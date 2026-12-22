@@ -37,7 +37,7 @@ function MiniCard({ orientation, backgroundColor }: { orientation: IdCardOrienta
   );
 }
 
-export default function IdCardPanel({ templates }: { templates: TemplateSummary[] }) {
+export default function IdCardPanel({ schoolId, templates }: { schoolId: string; templates: TemplateSummary[] }) {
   const [isPending, startTransition] = useTransition();
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
@@ -48,7 +48,7 @@ export default function IdCardPanel({ templates }: { templates: TemplateSummary[
   const staff = templates.filter((t) => t.audience === "STAFF");
 
   function create() {
-    startTransition(() => createIdCardTemplate(newName, newAudience, newOrientation));
+    startTransition(() => createIdCardTemplate(schoolId, newName, newAudience, newOrientation));
   }
 
   function group(label: string, list: TemplateSummary[]) {
@@ -63,7 +63,7 @@ export default function IdCardPanel({ templates }: { templates: TemplateSummary[
           <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
             {list.map((tpl) => (
               <div key={tpl.id} style={{ width: 168 }}>
-                <Link href={`/app/settings/id-cards/${tpl.id}`} style={{ display: "block", textDecoration: "none" }}>
+                <Link href={`/super-admin/schools/${schoolId}/id-cards/${tpl.id}`} style={{ display: "block", textDecoration: "none" }}>
                   <div style={{ position: "relative" }}>
                     <MiniCard orientation={tpl.orientation} backgroundColor={tpl.backgroundColor} />
                     {tpl.isActive && (
@@ -78,7 +78,7 @@ export default function IdCardPanel({ templates }: { templates: TemplateSummary[
                 <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
                   {!tpl.isActive && (
                     <span
-                      onClick={() => startTransition(() => setActiveTemplate(tpl.id))}
+                      onClick={() => startTransition(() => setActiveTemplate(schoolId, tpl.id))}
                       style={{ fontSize: 11.5, fontWeight: 600, color: "var(--marigold-deep)", cursor: "pointer" }}
                     >
                       Set active
@@ -86,7 +86,7 @@ export default function IdCardPanel({ templates }: { templates: TemplateSummary[
                   )}
                   <span
                     onClick={() => {
-                      if (confirm(`Delete "${tpl.name}"?`)) startTransition(() => deleteIdCardTemplate(tpl.id));
+                      if (confirm(`Delete "${tpl.name}"?`)) startTransition(() => deleteIdCardTemplate(schoolId, tpl.id));
                     }}
                     style={{ fontSize: 11.5, fontWeight: 600, color: "var(--critical)", cursor: "pointer" }}
                   >
@@ -109,9 +109,9 @@ export default function IdCardPanel({ templates }: { templates: TemplateSummary[
             ID card templates
           </div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 460 }}>
-            Design your own student/staff ID cards — drag, resize, and style text, photos, and shapes, then insert
+            Design this school's student and staff ID cards — drag, resize, and style text, photos, and shapes, then insert
             merge fields (name, admission no., class, etc.) that get filled in per person. The template marked
-            active is the one used when a card is generated.
+            active is the one the school uses.
           </div>
         </div>
         <button
