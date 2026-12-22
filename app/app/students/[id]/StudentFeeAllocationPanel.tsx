@@ -63,7 +63,7 @@ export default function StudentFeeAllocationPanel({
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
-            Actual fee (from Academic Management → Fee Structure): <span className="mono" style={{ fontWeight: 700, color: "var(--ink)" }}>{actualFee != null ? `₹${actualFee.toLocaleString("en-IN")}` : "Not set"}</span>
+            Actual fee (from Fees → Fee Structure): <span className="mono" style={{ fontWeight: 700, color: "var(--ink)" }}>{actualFee != null ? `₹${actualFee.toLocaleString("en-IN")}` : "Not set"}</span>
           </div>
           <label className="field">
             Charged fee (₹)

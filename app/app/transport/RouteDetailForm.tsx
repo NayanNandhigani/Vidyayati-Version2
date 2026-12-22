@@ -4,18 +4,17 @@ import { friendlyError } from "@/lib/friendly-error";
 import { toast } from "@/components/Toaster";
 import { unwrap } from "@/lib/unwrap";
 import { useState, useTransition } from "react";
-import { updateRouteVehicleAndFee } from "./actions";
+import { updateRouteVehicle } from "./actions";
 
-export default function RouteDetailForm({ routeId, vehicleId, feeAmount, tripNumber, vehicles }: { routeId: string; vehicleId: string | null; feeAmount: number | null; tripNumber: number; vehicles: { id: string; vehicleNo: string }[] }) {
+export default function RouteDetailForm({ routeId, vehicleId, tripNumber, vehicles }: { routeId: string; vehicleId: string | null; tripNumber: number; vehicles: { id: string; vehicleNo: string }[] }) {
   const [, startTransition] = useTransition();
   const [selectedVehicle, setSelectedVehicle] = useState(vehicleId ?? "");
-  const [fee, setFee] = useState(feeAmount?.toString() ?? "");
   const [trip, setTrip] = useState(String(tripNumber));
 
-  function save(nextVehicle: string, nextFee: string, nextTrip: string) {
+  function save(nextVehicle: string, nextTrip: string) {
     startTransition(async () => {
       try {
-        unwrap(await updateRouteVehicleAndFee(routeId, nextVehicle || null, nextFee ? Number(nextFee) : null, Number(nextTrip)));
+        unwrap(await updateRouteVehicle(routeId, nextVehicle || null, Number(nextTrip)));
       } catch (e) {
         // Put the fields back to what's saved, so the form never shows a value that was refused.
         setSelectedVehicle(vehicleId ?? "");
@@ -34,7 +33,7 @@ export default function RouteDetailForm({ routeId, vehicleId, feeAmount, tripNum
           value={selectedVehicle}
           onChange={(e) => {
             setSelectedVehicle(e.target.value);
-            save(e.target.value, fee, trip);
+            save(e.target.value, trip);
           }}
           style={{ width: 170, fontSize: 11.5 }}
         >
@@ -53,7 +52,7 @@ export default function RouteDetailForm({ routeId, vehicleId, feeAmount, tripNum
           value={trip}
           onChange={(e) => {
             setTrip(e.target.value);
-            save(selectedVehicle, fee, e.target.value);
+            save(selectedVehicle, e.target.value);
           }}
           style={{ width: 90, fontSize: 11.5 }}
         >
@@ -63,10 +62,6 @@ export default function RouteDetailForm({ routeId, vehicleId, feeAmount, tripNum
             </option>
           ))}
         </select>
-      </label>
-      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)" }}>
-        Transport fee (₹/term)
-        <input className="in mono" type="number" value={fee} onChange={(e) => setFee(e.target.value)} onBlur={() => save(selectedVehicle, fee, trip)} style={{ width: 90, fontSize: 11.5 }} />
       </label>
     </div>
   );

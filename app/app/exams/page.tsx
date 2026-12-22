@@ -70,17 +70,18 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   const now = new Date();
   const selectedExam = exams.find((e) => e.id === params.exam) ?? exams.find((e) => e.endDate >= now) ?? exams[exams.length - 1];
 
-  const classId = params.classId ?? selectedExam?.classId ?? "";
+  // Never list students of a class this session can't view, whatever the URL says.
+  const askedClassId = params.classId && (permittedClassIds === "ALL" || permittedClassIds.has(params.classId)) ? params.classId : undefined;
+  const classId = askedClassId ?? selectedExam?.classId ?? "";
   // Unlike Attendance's classId (near-always populated via a class picker),
   // selectedExam only exists once an exam has already been created — a
   // school's very first visit to this page, before scheduling anything,
   // has no selectedExam. Falling back to "NONE" there (as if the user had
   // no access) hid the "+ Schedule Exam" button behind a chicken-and-egg
-  // deadlock for every school. Resolve the school-wide grant instead
-  // (still correctly "EDIT" for a School Admin, or a staff member's real
-  // school-wide StaffPermission row, or "NONE" if they truly have none).
-  const accessLevel = await requireModuleAccess("Exams", "VIEW", selectedExam?.classId);
-  const canEdit = accessLevel === "EDIT";
+  // deadlock for every school. With no exam selected, "can edit any class"
+  // is what decides it.
+  const editableClassIds = await getPermittedClassIds("Exams", "EDIT");
+  const canEdit = editableClassIds === "ALL" || (selectedExam ? editableClassIds.has(selectedExam.classId) : editableClassIds.size > 0);
   const isSchoolAdmin = session!.user.role === "SCHOOL_ADMIN";
 
   const [examSubjects, students, marks, storedResults, seating] = await Promise.all([
@@ -149,7 +150,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 14, height: "var(--page-h)", boxSizing: "border-box", overflowY: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div className="disp" style={{ fontSize: 21 }}>
-          Exams {currentYear && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {currentYear.label}</span>}
+          {isSchoolAdmin ? "Exams and Results" : "Marks"} {currentYear && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {currentYear.label}</span>}
         </div>
         {canEdit && tab === "schedule" && (
           <Link href="/app/exams/new" style={{ background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
@@ -353,7 +354,7 @@ async function ParentExamsView() {
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18 }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Exam Results
+        Results
       </div>
       {students.length === 0 && <div style={{ color: "var(--muted)" }}>No students linked to your account.</div>}
       {resultsByStudent.map(({ student: s, results }) => (

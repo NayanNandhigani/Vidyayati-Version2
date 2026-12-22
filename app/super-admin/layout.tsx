@@ -7,9 +7,10 @@ import { initials } from "@/lib/format";
 import { getPlatformPermissionMap } from "@/lib/permissions";
 import type { PlatformModule } from "@/lib/platform-modules";
 
-const NAV: { label: string; href: string; icon: typeof IconHome; module?: PlatformModule }[] = [
+const NAV: { label: string; href: string; icon: typeof IconHome; module?: PlatformModule; superAdminOnly?: boolean }[] = [
   { label: "Dashboard", href: "/super-admin/dashboard", icon: IconHome },
   { label: "Schools", href: "/super-admin/schools", icon: IconSchool, module: "Schools" },
+  { label: "Access presets", href: "/super-admin/access-presets", icon: IconLock, superAdminOnly: true },
   { label: "Leads", href: "/super-admin/leads", icon: IconTarget, module: "Leads" },
   { label: "Subscriptions & Billing", href: "/super-admin/subscriptions", icon: IconReceipt, module: "Subscriptions & Billing" },
   { label: "Plans", href: "/super-admin/plans", icon: IconTag, module: "Plans" },
@@ -31,7 +32,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   // at least VIEW access to (getPlatformPermissionMap returns null for
   // SUPER_ADMIN to mean "unrestricted").
   const permissionMap = await getPlatformPermissionMap();
-  const nav = NAV.filter((item) => !item.module || !permissionMap || (permissionMap[item.module] ?? "NONE") !== "NONE");
+  const nav = NAV.filter((item) => !item.superAdminOnly || session.user.role === "SUPER_ADMIN").filter((item) => !item.module || !permissionMap || (permissionMap[item.module] ?? "NONE") !== "NONE");
   // Platform staff fill in their own employee profile (Super Admins have none).
   if (session.user.role === "PLATFORM_STAFF") nav.splice(1, 0, { label: "My profile", href: "/super-admin/my-profile", icon: IconUsers });
 

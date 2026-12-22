@@ -1,3 +1,4 @@
+import { paymentLabel } from "./fee-dues";
 import type { ScopedDb } from "@/lib/tenant-db";
 import { formatINR, formatDate, studentName } from "@/lib/format";
 import { loadSchoolCalendar } from "@/lib/holiday-calendar";
@@ -43,12 +44,12 @@ async function getAttendanceReportData(sdb: ScopedDb, schoolId: string): Promise
 
 async function getFeesReportData(sdb: ScopedDb): Promise<ReportData> {
   const rows = await sdb.feePayment.findMany({
-    include: { student: { include: { class: true } }, feeInstalment: { include: { feeStructure: true } } },
+    include: { student: { include: { class: true } }, feeInstalment: { include: { feeStructure: true } }, feeAdjustment: true },
     orderBy: { paidOn: "desc" },
   });
   return {
-    columns: ["Student", "Class", "Term", "Amount", "Paid On"],
-    rows: rows.map((r) => [studentName(r.student), `${r.student.class.grade}-${r.student.class.section}`, r.feeInstalment.feeStructure.term, formatINR(Number(r.amount)), formatDate(r.paidOn)]),
+    columns: ["Student", "Class", "Paid for", "Amount", "Paid On"],
+    rows: rows.map((r) => [studentName(r.student), `${r.student.class.grade}-${r.student.class.section}`, paymentLabel(r), formatINR(Number(r.amount)), formatDate(r.paidOn)]),
   };
 }
 

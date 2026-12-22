@@ -75,54 +75,6 @@ export async function createStaff(_prevState: StaffFormState, formData: FormData
   redirect(`/app/employees/${staff.id}`);
 }
 
-export async function cyclePermission(staffId: string, moduleName: string, classId: string | null = null) {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can change permissions.");
-  const sdb = await getScopedDb();
-  await sdb.staffProfile.findUniqueOrThrow({ where: { id: staffId }, select: { id: true } });
-  if (classId !== null) await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { id: true } });
-
-  const CYCLE: AccessLevel[] = ["NONE", "VIEW", "EDIT"];
-
-  // Prisma's compound-unique-key lookup type requires a non-null classId
-  // (it can't express "classId IS NULL" through that path, even though the
-  // column itself is nullable) — so the school-wide row (classId: null)
-  // has to be resolved through a regular where-filter + explicit
-  // create/update instead of upsert() on the compound key.
-  if (classId === null) {
-    const existing = await sdb.staffPermission.findFirst({ where: { staffId, moduleName, classId: null } });
-    const next = CYCLE[(CYCLE.indexOf(existing?.accessLevel ?? "NONE") + 1) % CYCLE.length];
-    if (existing) {
-      await sdb.staffPermission.update({ where: { id: existing.id }, data: { accessLevel: next } });
-    } else {
-      await sdb.staffPermission.create({ data: scopedCreateData<Prisma.StaffPermissionUncheckedCreateInput>({ staffId, moduleName, classId: null, accessLevel: next }) });
-    }
-    revalidatePath(`/app/employees/${staffId}`);
-    return { accessLevel: next };
-  }
-
-  const existing = await sdb.staffPermission.findUnique({ where: { staffId_moduleName_classId: { staffId, moduleName, classId } } });
-  const next = CYCLE[(CYCLE.indexOf(existing?.accessLevel ?? "NONE") + 1) % CYCLE.length];
-
-  await sdb.staffPermission.upsert({
-    where: { staffId_moduleName_classId: { staffId, moduleName, classId } },
-    update: { accessLevel: next },
-    create: scopedCreateData<Prisma.StaffPermissionUncheckedCreateInput>({ staffId, moduleName, classId, accessLevel: next }),
-  });
-
-  revalidatePath(`/app/employees/${staffId}`);
-  return { accessLevel: next };
-}
-
-export async function removeClassPermission(staffId: string, moduleName: string, classId: string) {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can change permissions.");
-  const sdb = await getScopedDb();
-
-  await sdb.staffPermission.delete({ where: { staffId_moduleName_classId: { staffId, moduleName, classId } } }).catch(() => {});
-  revalidatePath(`/app/employees/${staffId}`);
-}
-
 /** "2026-09" → "September 2026" */
 function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number) as [number, number];

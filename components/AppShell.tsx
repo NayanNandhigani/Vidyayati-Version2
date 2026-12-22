@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { NAV_GROUPS } from "./sidebar-config";
-import { IconSchool, IconLogOut, IconLock } from "./icons";
+import { findActive, itemHref, itemLabel, menuFor } from "./sidebar-config";
+import { IconSchool, IconLogOut, IconLock, IconMenu } from "./icons";
 
 export type ShellSchool = { name: string; subtitle: string; logoUrl: string | null; initials: string };
 
@@ -35,7 +35,12 @@ const initialsOf = (name: string) =>
 // Admin portal has its own layout and is unchanged.
 export default function AppShell({ role, roleLabel, visibleModules, disabledSchoolModules, school, userName, onSignOut, children }: Props) {
   const pathname = usePathname();
-  // Small screens: the menu is a slide-in panel (see .app-sidebar in
+  const panel = useSearchParams().get("panel");
+  const menu = menuFor(role, disabledSchoolModules, visibleModules);
+  const active = findActive(menu, pathname, panel);
+  // Pages that share one menu item (e.g. Students and Certificates) are tabs above the page.
+  const tabs = active?.page && active.item.pages.length > 1 ? active.item.pages : [];
+  // Small screens: the menu opens over the whole page (see .app-sidebar in
   // globals.css). It closes whenever the page changes.
   const [open, setOpen] = useState(false);
   // If the logo file can't be loaded (e.g. missing from storage), show the initials instead of a broken image.
@@ -46,13 +51,13 @@ export default function AppShell({ role, roleLabel, visibleModules, disabledScho
     const img = logoRef.current;
     if (img && img.complete && img.naturalWidth === 0) setLogoFailed(true);
   }, []);
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [pathname, panel]);
 
   return (
     <div className="app-shell">
       <header className="app-header print-hide">
-        <button type="button" className="app-menu-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
-          ☰
+        <button type="button" className="app-menu-btn" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <IconMenu style={{ width: 24, height: 24 }} />
         </button>
         <div className="app-school-logo">
           {school.logoUrl && !logoFailed ? (
@@ -91,34 +96,24 @@ export default function AppShell({ role, roleLabel, visibleModules, disabledScho
       </header>
 
       <div className="app-body">
-        <div className={`app-backdrop${open ? " is-open" : ""}`} onClick={() => setOpen(false)} />
         <aside className={`print-hide app-sidebar${open ? " is-open" : ""}`}>
-          <nav style={{ flex: 1, overflowY: "auto", padding: "10px 0 8px" }}>
-            {NAV_GROUPS.map((group) => {
-              const items = group.items.filter((item) => {
-                if (item.roles && !item.roles.includes(role)) return false;
-                if (item.module && disabledSchoolModules.has(item.module)) return false;
-                if (role === "STAFF" && item.module && visibleModules && !visibleModules.has(item.module)) return false;
-                return true;
-              });
-              if (items.length === 0) return null;
-
-              return (
-                <div key={group.label}>
-                  <div className="navgroup">{group.label}</div>
-                  {items.map((item) => {
-                    const active = pathname === item.href || pathname.startsWith(item.href + "/");
-                    const Icon = item.icon;
-                    return (
-                      <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`} style={{ margin: "0 8px" }}>
-                        <Icon className="icon" />
-                        {item.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
+          <nav aria-label="Menu" className="app-nav">
+            {menu.map((group) => (
+              <div key={group.label}>
+                {group.label && <div className="navgroup">{group.label}</div>}
+                {group.items.map((item) => {
+                  const current = active?.item.label === item.label;
+                  const Icon = item.icon;
+                  return (
+                    // Tapping the item already open also closes the phone menu.
+                    <Link key={item.label} href={itemHref(item)} onClick={() => setOpen(false)} aria-current={current ? "page" : undefined} className={`navitem${current ? " active" : ""}`}>
+                      <Icon className="icon" />
+                      {itemLabel(item, role)}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           {/* On phones the header only has room for the avatar, so the account links live in the menu. */}
@@ -142,7 +137,18 @@ export default function AppShell({ role, roleLabel, visibleModules, disabledScho
           </div>
         </aside>
 
-        <main className="app-main">{children}</main>
+        <main className={`app-main${tabs.length ? " has-tabs" : ""}`}>
+          {tabs.length > 0 && (
+            <nav className="app-tabs print-hide" aria-label={active!.item.label}>
+              {tabs.map((t) => (
+                <Link key={t.href} href={t.href} aria-current={t.href === active!.page!.href ? "page" : undefined}>
+                  {t.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

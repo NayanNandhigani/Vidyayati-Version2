@@ -11,7 +11,6 @@ import PromoteStudentsPanel from "./PromoteStudentsPanel";
 const PANELS = [
   { key: "classes", label: "Classes & Sections" },
   { key: "subjects", label: "Subjects" },
-  { key: "fees", label: "Fee Structure" },
   { key: "promote", label: "Promote Students" },
 ];
 
@@ -20,7 +19,9 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
   if (session!.user.role !== "SCHOOL_ADMIN") redirect("/app/dashboard");
 
   const params = await searchParams;
-  const panel = PANELS.some((p) => p.key === params.panel) ? params.panel! : "classes";
+  // Fee Structure is opened from the Fees menu item, so it isn't in the list on the left.
+  const isFees = params.panel === "fees";
+  const panel = isFees || PANELS.some((p) => p.key === params.panel) ? params.panel! : "classes";
   const sdb = await getScopedDb();
 
   const currentYear = await sdb.academicYear.findFirst({ where: { isCurrent: true } });
@@ -33,11 +34,11 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18, height: "var(--page-h)", boxSizing: "border-box" }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Academic Management
+        {isFees ? "Fees" : "Academic Management"}
       </div>
 
       <div className="settings-layout" style={{ display: "flex", gap: 20, flex: 1, minHeight: 0 }}>
-        <div className="card settings-nav" style={{ width: 196, flex: "none", padding: 10, display: "flex", flexDirection: "column", gap: 2, height: "fit-content" }}>
+        {!isFees && <div className="card settings-nav" style={{ width: 196, flex: "none", padding: 10, display: "flex", flexDirection: "column", gap: 2, height: "fit-content" }}>
           {PANELS.map((p) => (
             <Link
               key={p.key}
@@ -55,7 +56,7 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
               {p.label}
             </Link>
           ))}
-        </div>
+        </div>}
 
         {!currentYear ? (
           <div className="card" style={{ flex: 1, padding: 26, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -140,16 +141,16 @@ async function FeeStructurePanelData({ sdb, yearId }: { sdb: Awaited<ReturnType<
   const grades = [...sectionCountByGrade.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
   const structures = await sdb.feeStructure.findMany({
-    where: { classId: { in: [...representativeClassIdByGrade.values()] } },
+    where: { classId: { in: [...representativeClassIdByGrade.values()] }, head: "Tuition" },
     orderBy: { dueDate: "asc" },
   });
   const classIdToGrade = new Map([...representativeClassIdByGrade.entries()].map(([grade, classId]) => [classId, grade]));
-  const plansByGrade = new Map<string, { head: string; term: string; amount: number; dueDate: string }[]>();
+  const plansByGrade = new Map<string, { term: string; amount: number; dueDate: string }[]>();
   for (const s of structures) {
     const grade = classIdToGrade.get(s.classId);
     if (!grade) continue;
     const list = plansByGrade.get(grade) ?? [];
-    list.push({ head: s.head, term: s.term, amount: Number(s.amount), dueDate: s.dueDate.toISOString().slice(0, 10) });
+    list.push({ term: s.term, amount: Number(s.amount), dueDate: s.dueDate.toISOString().slice(0, 10) });
     plansByGrade.set(grade, list);
   }
 

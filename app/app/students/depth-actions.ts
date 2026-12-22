@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
-import { requireModuleAccess } from "@/lib/permissions";
+import { requireModuleAccess, requireAnyClassAccess } from "@/lib/permissions";
 import { requireFeature, hasFeature } from "@/lib/feature-flags";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 import { findOrLinkGuardian } from "@/lib/guardian";
@@ -81,7 +81,8 @@ export async function setPrimaryGuardian(studentId: string, linkId: string) {
 
 export async function updateGuardianContactPreference(parentId: string, preferredContactMethod: string) {
   const sdb = await getScopedDb();
-  await requireModuleAccess("Students", "EDIT");
+  const permitted = await requireAnyClassAccess("Students", "EDIT");
+  if (permitted !== "ALL") await sdb.studentParentLink.findFirstOrThrow({ where: { parentId, student: { classId: { in: [...permitted] } } } });
   await sdb.parent.update({ where: { id: parentId }, data: { preferredContactMethod: preferredContactMethod || null } });
   revalidatePath(`/app/students`);
 }
@@ -157,9 +158,9 @@ export async function addStudentDocument(studentId: string, category: string, fo
 
 export async function deletePersonDocument(redirectPath: string, documentId: string) {
   const sdb = await getScopedDb();
-  await requireModuleAccess("Students", "EDIT");
-
-  const doc = await sdb.personDocument.findUnique({ where: { id: documentId } });
+  const doc = await sdb.personDocument.findUnique({ where: { id: documentId }, include: { student: { select: { classId: true } } } });
+  if (doc?.student) await requireModuleAccess("Students", "EDIT", doc.student.classId);
+  else await requireModuleAccess("Employees", "EDIT");
   if (doc) await deleteUploadedFile(doc.filePath);
   await sdb.personDocument.delete({ where: { id: documentId } });
   revalidatePath(redirectPath);
