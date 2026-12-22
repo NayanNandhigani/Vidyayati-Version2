@@ -4,7 +4,6 @@ import { friendlyError } from "@/lib/friendly-error";
 import { formatIST } from "@/lib/ist";
 import { useState, useTransition } from "react";
 import { studentName } from "@/lib/format";
-import { computeLibraryFine } from "@/lib/library";
 import { issueBook, returnBook } from "./actions";
 import { unwrap } from "@/lib/unwrap";
 
@@ -14,19 +13,11 @@ export default function CirculationPanel({
   students,
   books,
   issued,
-  returnFn,
-  fineRatePerDay,
-  fineGraceDays,
   scanPanel,
 }: {
   students: { id: string; firstName: string; surname: string }[];
   books: { id: string; title: string; copiesAvailable: number }[];
   issued: Circ[];
-  /** Depth override: when the library.barcodesAndFines feature is on, the page passes returnBookWithFine instead. Defaults to the plain, untouched returnBook. */
-  returnFn?: (circulationId: string) => Promise<unknown>;
-  /** When set, a live fine preview is shown next to each overdue loan. */
-  fineRatePerDay?: number | null;
-  fineGraceDays?: number | null;
   /** Optional extra content (the scan-mode inputs) rendered below the issue form — additive, absent for schools without the feature. */
   scanPanel?: React.ReactNode;
 }) {
@@ -34,7 +25,6 @@ export default function CirculationPanel({
   const [bookId, setBookId] = useState("");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const doReturnAction = returnFn ?? returnBook;
 
   function submit() {
     if (!studentId || !bookId) return;
@@ -52,7 +42,7 @@ export default function CirculationPanel({
 
   function doReturn(id: string) {
     startTransition(async () => {
-      await doReturnAction(id);
+      await returnBook(id);
     });
   }
 
@@ -99,7 +89,6 @@ export default function CirculationPanel({
         {issued.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Nothing currently issued.</div>}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {issued.map((c) => {
-            const finePreview = fineRatePerDay ? computeLibraryFine(c.dueDate, new Date(), fineRatePerDay, fineGraceDays) : 0;
             return (
               <div key={c.id} style={{ border: `1px solid ${c.overdueDays > 0 ? "var(--critical)" : "var(--line)"}`, background: c.overdueDays > 0 ? "var(--critical-tint)" : "transparent", borderRadius: 8, padding: "10px 12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -112,7 +101,6 @@ export default function CirculationPanel({
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
                     Issued {formatIST(c.issueDate, { day: "2-digit", month: "short" })} · Due {formatIST(c.dueDate, { day: "2-digit", month: "short" })}
-                    {finePreview > 0 && <> · Fine ₹{finePreview}</>}
                   </span>
                   <span onClick={() => doReturn(c.id)} style={{ fontSize: 11, fontWeight: 700, color: "var(--marigold-deep)", cursor: "pointer" }}>
                     Return

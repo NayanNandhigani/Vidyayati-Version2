@@ -72,8 +72,8 @@ Full field-level reference for every table in `prisma/schema.prisma`, grouped by
 | `resultsLockUntilFeesCleared` | `Boolean` | @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed |
 | `weeklyOffs` | `Json?` | @map("weekly_offs") // days off every week, e.g. ["0-1", "6-2"] = 1st Sunday, 2nd Saturday; null = every Sunday |
 | `homeworkGraceDays` | `Int?` | @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched |
-| `feeLateFinePerDay` | `Decimal?` | @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount |
-| `feeLateFineGraceDays` | `Int?` | @map("fee_late_fine_grace_days") // days past due before the fine starts accruing |
+| `feeLateFinePerDay` | `Decimal?` | @map("fee_late_fine_per_day") @db.Decimal(10, 2) // unused since 2026-12-22: there are no automatic late fines |
+| `feeLateFineGraceDays` | `Int?` | @map("fee_late_fine_grace_days") // unused, see feeLateFinePerDay |
 | `gstNumber` | `String?` | @map("gst_number") |
 | `gstRatePercent` | `Decimal?` | @map("gst_rate_percent") @db.Decimal(5, 2) |
 | `accountsApprovalThreshold` | `Decimal?` | @map("accounts_approval_threshold") @db.Decimal(12, 2) // a manual transaction at or above this amount needs a second admin's approval before posting; null = feature not configured |
@@ -81,8 +81,8 @@ Full field-level reference for every table in `prisma/schema.prisma`, grouped by
 | `esiPercent` | `Decimal?` | @map("esi_percent") @db.Decimal(5, 2) |
 | `ptFixedAmount` | `Decimal?` | @map("pt_fixed_amount") @db.Decimal(10, 2) // Professional Tax is normally a state-defined slab, not a %; modeled here as one flat per-month amount |
 | `tdsPercent` | `Decimal?` | @map("tds_percent") @db.Decimal(5, 2) |
-| `libraryFineRatePerDay` | `Decimal?` | @map("library_fine_rate_per_day") @db.Decimal(10, 2) // flat fine per day overdue, computed at return time and posted to AccountsTransaction — see requireFeature("library.barcodesAndFines") |
-| `libraryFineGraceDays` | `Int?` | @map("library_fine_grace_days") // days past due before the fine starts accruing |
+| `libraryFineRatePerDay` | `Decimal?` | @map("library_fine_rate_per_day") @db.Decimal(10, 2) // unused since 2026-12-22: there are no automatic fines |
+| `libraryFineGraceDays` | `Int?` | @map("library_fine_grace_days") // unused, see libraryFineRatePerDay |
 | `udiseCode` | `String?` | @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education) |
 | `affiliationBoard` | `String?` | @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula |
 | `affiliationNumber` | `String?` | @map("affiliation_number") |
@@ -1776,7 +1776,7 @@ One row per holiday or special day, whatever dates and people it covers. It neve
 | `dueDate` | `DateTime` | @map("due_date") |
 | `returnDate` | `DateTime?` | @map("return_date") |
 | `status` | `CirculationStatus` | @default(ISSUED) |
-| `fineAmount` | `Decimal?` | @map("fine_amount") @db.Decimal(10, 2) // computed once, at return time, from School.libraryFineRatePerDay/libraryFineGraceDays — null when not overdue or feature off |
+| `fineAmount` | `Decimal?` | @map("fine_amount") @db.Decimal(10, 2) // only on books returned before 2026-12-22, when automatic fines were removed |
 
 ## Operations — Inventory & Assets
 

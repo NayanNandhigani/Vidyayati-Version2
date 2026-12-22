@@ -6,8 +6,7 @@ import { requireModuleAccess } from "@/lib/permissions";
 import { hasFeature } from "@/lib/feature-flags";
 import { daysUntil, studentName } from "@/lib/format";
 import CirculationPanel from "./CirculationPanel";
-import { LibraryFineSettings, ScanCirculation } from "./LibraryDepthPanel";
-import { returnBookWithFine } from "./depth-actions";
+import { ScanCirculation } from "./LibraryDepthPanel";
 import NewBookForm from "./new/NewBookForm";
 import EditBookPanel from "./EditBookPanel";
 
@@ -28,13 +27,12 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const tab: Tab = TABS.includes(params.tab as Tab) ? (params.tab as Tab) : "catalogue";
 
-  const [books, students, issuedCirc, showBarcodes, showIsbnLookup, school] = await Promise.all([
+  const [books, students, issuedCirc, showBarcodes, showIsbnLookup] = await Promise.all([
     sdb.libraryBook.findMany({ where: { deletedAt: null }, orderBy: { title: "asc" } }),
     sdb.student.findMany({ where: { status: "ACTIVE" }, orderBy: [{ firstName: "asc" }, { surname: "asc" }], select: { id: true, firstName: true, surname: true } }),
     sdb.libraryCirculation.findMany({ where: { status: "ISSUED" }, include: { student: true, book: true }, orderBy: { dueDate: "asc" } }),
     hasFeature(session!.user.schoolId, "library.barcodesAndFines"),
     hasFeature(session!.user.schoolId, "library.isbnLookup"),
-    sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { libraryFineRatePerDay: true, libraryFineGraceDays: true } }),
   ]);
 
   const totalCopies = books.reduce((s, b) => s + b.copiesTotal, 0);
@@ -62,9 +60,6 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         <div className="disp" style={{ fontSize: 21 }}>
           Library
         </div>
-        {canEdit && showBarcodes && (
-          <LibraryFineSettings ratePerDay={school?.libraryFineRatePerDay ? Number(school.libraryFineRatePerDay) : null} graceDays={school?.libraryFineGraceDays ?? null} />
-        )}
       </div>
 
       {canEdit && (
@@ -155,9 +150,6 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           students={students}
           books={books.map((b) => ({ id: b.id, title: b.title, copiesAvailable: b.copiesAvailable }))}
           issued={issued}
-          returnFn={showBarcodes ? returnBookWithFine : undefined}
-          fineRatePerDay={showBarcodes && school?.libraryFineRatePerDay ? Number(school.libraryFineRatePerDay) : null}
-          fineGraceDays={showBarcodes ? (school?.libraryFineGraceDays ?? null) : null}
           scanPanel={showBarcodes ? <ScanCirculation key="scan-circulation" students={students.map((s) => ({ id: s.id, name: studentName(s) }))} /> : null}
         />
       </div>
