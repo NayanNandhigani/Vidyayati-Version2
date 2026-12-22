@@ -18,6 +18,8 @@ import StudentActionsPanel from "./StudentActionsPanel";
 import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
 import { setStudentPhoto } from "../../settings/id-card-actions";
+import { buildDues, round2, totalDues } from "@/lib/fee-dues";
+import { loadFineRule } from "@/lib/fee-sync";
 import { passwordStatus } from "@/lib/initial-password-value";
 
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -37,8 +39,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
       parentLinks: { include: { parent: { include: { user: { select: { username: true, usesInitialPassword: true, passwordChangedAt: true } } } } } },
       transportAssignment: { include: { route: { include: { vehicle: true } }, stop: true } },
       attendance: { orderBy: { date: "desc" }, take: 15 },
-      feePayments: { include: { feeInstalment: { include: { feeStructure: true } } }, orderBy: { paidOn: "desc" } },
-      feeInstalments: { include: { feeStructure: true, payments: true }, orderBy: { feeStructure: { dueDate: "asc" } } },
+      feeInstalments: { include: { feeStructure: true, payments: true } },
+      feeAdjustments: { include: { payments: true } },
       marks: {
         include: { examSubject: { include: { exam: true, subject: true } } },
         orderBy: { examSubject: { exam: { startDate: "desc" } } },
@@ -64,13 +66,9 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
   const gradeForPct = (pct: number) => gradeForScale(pct, gradeBands) ?? gradeFor(pct);
 
   // Plain numbers only: Prisma Decimals can't be passed to the client
-  // component below. Overdue is decided here against today's IST date.
-  const today = todayISTDate();
-  const feeInstalments = student.feeInstalments.map((fi) => {
-    const amount = Number(fi.amount);
-    const paid = fi.payments.reduce((s, p) => s + Number(p.amount), 0);
-    return { id: fi.id, term: fi.feeStructure.term, amount, paid, dueDate: fi.feeStructure.dueDate, overdue: paid < amount && fi.feeStructure.dueDate < today };
-  });
+  // component below.
+  const dues = buildDues(student.feeInstalments, student.feeAdjustments, await loadFineRule(sdb, session!.user.schoolId!), todayISTDate());
+  const feeTotals = totalDues(dues);
   const classFeeDefault = currentYear
     ? await sdb.classFeeDefault.findUnique({ where: { yearId_grade: { yearId: currentYear.id, grade: student.class.grade } } })
     : null;
@@ -122,9 +120,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
   const latestExamPct = latestComplete ? Math.round(latestComplete.pct!) : null;
   const latestExamGrade = latestComplete?.grade ?? null;
 
-  const totalFeeDue = feeInstalments.reduce((s, f) => s + f.amount, 0);
-  const totalFeePaid = student.feePayments.reduce((s, p) => s + Number(p.amount), 0);
-  const feeStatus = feeStatusFor(totalFeeDue, totalFeePaid, feeInstalments.some((f) => f.overdue));
+  const feeStatus = feeStatusFor(feeTotals.total, round2(feeTotals.total - feeTotals.pending), feeTotals.hasOverdue);
   const feeStyle = FEE_STATUS_STYLE[feeStatus];
 
   return (
@@ -209,7 +205,6 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
             const day = dayStatus(calendar, dateOnlyString(a.date), attendanceAudience(a.classId));
             return { date: a.date, status: a.status, closed: day.closed ? { mark: day.reportAs === "weeklyOff" ? "WO" : "HL", name: day.name } : null };
           }),
-          feePayments: student.feePayments.map((p) => ({ amount: Number(p.amount), paidOn: p.paidOn })),
           profile,
           age: ageFromDob(student.dob),
           details: {
@@ -231,7 +226,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         examResults={examResults}
         latestExamGrade={latestExamGrade}
         latestExamPct={latestExamPct}
-        feeInstalments={feeInstalments}
+        dues={dues}
         features={{
           medicalInfo: schoolFeatures["students.medicalInfo"],
           priorSchool: schoolFeatures["students.priorSchool"],

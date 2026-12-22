@@ -124,9 +124,10 @@ async function ClassesPanelData({ sdb, yearId, showCapacity, showCoTeacher, show
 }
 
 async function FeeStructurePanelData({ sdb, yearId }: { sdb: Awaited<ReturnType<typeof getScopedDb>>; yearId: string }) {
-  const [classes, feeDefaults] = await Promise.all([
+  const [classes, feeDefaults, busRiders] = await Promise.all([
     sdb.class.findMany({ where: { yearId }, orderBy: [{ grade: "asc" }, { section: "asc" }] }),
     sdb.classFeeDefault.findMany({ where: { yearId } }),
+    sdb.studentTransportAssignment.findMany({ where: { student: { status: "ACTIVE", class: { yearId } } }, select: { student: { select: { class: { select: { grade: true } } } } } }),
   ]);
 
   const feeByGrade = new Map(feeDefaults.map((f) => [f.grade, Number(f.actualFee)]));
@@ -160,6 +161,7 @@ async function FeeStructurePanelData({ sdb, yearId }: { sdb: Awaited<ReturnType<
         sectionCount: sectionCountByGrade.get(grade) ?? 0,
         actualFee: feeByGrade.get(grade) ?? null,
         plan: plansByGrade.get(grade) ?? [],
+        busStudents: busRiders.filter((r) => r.student.class.grade === grade).length,
       }))}
     />
   );

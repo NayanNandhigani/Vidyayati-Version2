@@ -3,10 +3,12 @@ import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { formatINR, studentName } from "@/lib/format";
-import { todayISTDate, formatIST } from "@/lib/ist";
-import { feeStatusFor, FEE_STATUS_STYLE } from "@/lib/academic";
+import { todayISTDate } from "@/lib/ist";
+import { feeStatusFor } from "@/lib/academic";
 import { hasFeature } from "@/lib/feature-flags";
-import { computeDiscountAmount, computeLateFine } from "@/lib/fees";
+import { buildDues, paymentLabel, round2, totalDues } from "@/lib/fee-dues";
+import { loadFineRule } from "@/lib/fee-sync";
+import FeeDuesList from "@/components/FeeDuesList";
 import FeesView from "./FeesView";
 import FeeSettingsPanel from "./FeeSettingsPanel";
 
@@ -21,17 +23,18 @@ export default async function FeesPage() {
   }
 
   // Independent reads run together (QA BUG-28).
-  const [accessLevel, currentYear, showDiscounts, showGst, school] = await Promise.all([
+  const [accessLevel, currentYear, showDiscounts, showGst, school, fineRule] = await Promise.all([
     requireModuleAccess("Fees", "VIEW"),
     sdb.academicYear.findFirst({ where: { isCurrent: true } }),
     hasFeature(session!.user.schoolId, "fees.discountsAndFines"),
     hasFeature(session!.user.schoolId, "fees.gstReceipts"),
     sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { feeLateFinePerDay: true, feeLateFineGraceDays: true, gstNumber: true, gstRatePercent: true } }),
+    loadFineRule(sdb, session!.user.schoolId!),
   ]);
   const canEdit = accessLevel === "EDIT";
 
   if (!currentYear) {
-    return <FeesEmptyState hasYear={false} yearLabel={null} />;
+    return <FeesEmptyState />;
   }
   const [feePlanCount, students] = await Promise.all([
     sdb.feeStructure.count({ where: { yearId: currentYear.id } }),
@@ -39,58 +42,36 @@ export default async function FeesPage() {
       // Active students, plus anyone who has left (transferred, inactive,
       // alumni) but still has instalments: leavers with unpaid fees stay on
       // this page until they've paid (Nayan, 2026-12-13).
-      where: { OR: [{ status: "ACTIVE" }, { feeInstalments: { some: {} } }] },
+      where: { OR: [{ status: "ACTIVE" }, { feeInstalments: { some: {} } }, { feeAdjustments: { some: {} } }] },
       include: {
         class: true,
         feeInstalments: { include: { feeStructure: true, payments: true } },
-        feePayments: { orderBy: { paidOn: "desc" }, include: { feeInstalment: { include: { feeStructure: true } } } },
-        feeDiscounts: true,
-        feeAdjustments: { orderBy: { addedOn: "desc" } },
+        feePayments: { orderBy: { paidOn: "desc" }, include: { feeInstalment: { include: { feeStructure: true } }, feeAdjustment: true } },
+        feeDiscounts: { include: { feeAdjustment: true }, orderBy: { createdAt: "asc" } },
+        feeAdjustments: { include: { payments: true } },
       },
       orderBy: [{ firstName: "asc" }, { surname: "asc" }],
     }),
   ]);
-  if (feePlanCount === 0) {
-    return <FeesEmptyState hasYear yearLabel={currentYear.label} />;
-  }
+  const today = todayISTDate();
 
   const rows = students.map((s) => {
     const leftLabel = s.status === "ACTIVE" ? null : LEFT_LABEL[s.status];
-    const instalments = s.feeInstalments;
-    const total = instalments.reduce((sum, fi) => sum + Number(fi.amount), 0);
-    const paid = s.feePayments.reduce((sum, p) => sum + Number(p.amount), 0);
-
-    const discountAmount = showDiscounts
-      ? computeDiscountAmount(total, s.feeDiscounts.map((d) => ({ valueType: d.valueType, value: Number(d.value) })))
-      : 0;
-    const lateFine = showDiscounts
-      ? computeLateFine(
-          instalments.map((fi) => ({ amount: Number(fi.amount), dueDate: fi.feeStructure.dueDate, paid: fi.payments.reduce((sm, p) => sm + Number(p.amount), 0) })),
-          school?.feeLateFinePerDay ? Number(school.feeLateFinePerDay) : null,
-          school?.feeLateFineGraceDays ?? null
-        )
-      : 0;
-
-    const adjustmentAmount = s.feeAdjustments.reduce((sum, a) => sum + Number(a.amount), 0);
-    const netTotal = Math.max(0, total - discountAmount + lateFine + adjustmentAmount);
-    const pending = Math.max(0, netTotal - paid);
-    const hasOverdue = instalments.some((fi) => fi.feeStructure.dueDate < todayISTDate() && fi.payments.reduce((sm, p) => sm + Number(p.amount), 0) < Number(fi.amount));
+    const dues = buildDues(s.feeInstalments, s.feeAdjustments, fineRule, today);
+    const totals = totalDues(dues);
     return {
       id: s.id,
       name: studentName(s),
       leftLabel,
       className: `${s.class.grade}-${s.class.section}`,
       classId: s.classId,
-      total: netTotal,
-      paid,
-      pending,
-      discountAmount,
-      lateFine,
-      adjustmentAmount,
-      status: feeStatusFor(netTotal, paid, hasOverdue),
-      recentPayments: s.feePayments.slice(0, 5).map((p) => ({ paidOn: p.paidOn.toISOString(), method: p.method, amount: Number(p.amount) })),
-      discounts: s.feeDiscounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: Number(d.value), note: d.note })),
-      adjustments: s.feeAdjustments.map((a) => ({ id: a.id, description: a.description, amount: Number(a.amount) })),
+      total: totals.total,
+      paid: totals.paid,
+      pending: totals.pending,
+      status: feeStatusFor(totals.total, round2(totals.total - totals.pending), totals.hasOverdue),
+      dues,
+      recentPayments: s.feePayments.slice(0, 8).map((p) => ({ id: p.id, paidOn: p.paidOn.toISOString(), method: p.method, amount: Number(p.amount), label: paymentLabel(p) })),
+      discounts: s.feeDiscounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: Number(d.value), target: d.feeAdjustment?.description ?? d.head ?? "Tuition" })),
     };
   }).filter((r) => r.leftLabel === null || r.pending > 0);
 
@@ -124,26 +105,31 @@ export default async function FeesPage() {
         <Stat label="Overdue accounts" value={overdueCount} color="var(--critical)" />
       </div>
 
-      <FeesView rows={rows} canEdit={canEdit} showDiscounts={showDiscounts} showGst={showGst} gstNumber={school?.gstNumber ?? null} gstRatePercent={school?.gstRatePercent ? Number(school.gstRatePercent) : null} />
+      {feePlanCount === 0 && (
+        <div className="card" style={{ padding: "12px 17px", fontSize: 13, color: "var(--muted)" }}>
+          No class has a Tuition or Transport plan yet, so only fees you add to students show here.{" "}
+          <Link href="/app/institute?panel=fees" style={{ fontWeight: 700, color: "var(--marigold-deep)", textDecoration: "none" }}>
+            Go to Fee Structure
+          </Link>
+        </div>
+      )}
+
+      <FeesView fineRule={fineRule} isAdmin={session!.user.role === "SCHOOL_ADMIN"} rows={rows} canEdit={canEdit} showDiscounts={showDiscounts} showGst={showGst} gstNumber={school?.gstNumber ?? null} gstRatePercent={school?.gstRatePercent ? Number(school.gstRatePercent) : null} />
     </div>
   );
 }
 
-function FeesEmptyState({ hasYear, yearLabel }: { hasYear: boolean; yearLabel: string | null }) {
+function FeesEmptyState() {
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Fees {yearLabel && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {yearLabel}</span>}
+        Fees
       </div>
       <div className="card" style={{ padding: 28, maxWidth: 620 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{hasYear ? "No fees have been set up yet" : "No academic year is active yet"}</div>
-        <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>
-          {hasYear
-            ? "Set each class's fee and its instalment plan (terms, amounts and due dates) in Academic Management → Fee Structure. Every student's instalments are created from it, and you can then record payments here."
-            : "Set the current academic year in Settings first, then set each class's fee in Academic Management → Fee Structure."}
-        </p>
-        <Link href={hasYear ? "/app/institute?panel=fees" : "/app/settings"} style={{ display: "inline-block", background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
-          {hasYear ? "Go to Fee Structure" : "Go to Settings"}
+        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>No academic year is active yet</div>
+        <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>Set the current academic year in Settings first, then set each class&apos;s fee in Academic Management → Fee Structure.</p>
+        <Link href="/app/settings" style={{ display: "inline-block", background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
+          Go to Settings
         </Link>
       </div>
     </div>
@@ -173,8 +159,8 @@ async function ParentFeesView() {
           student: {
             include: {
               class: true,
-              feePayments: { orderBy: { paidOn: "desc" } },
-              feeInstalments: { include: { feeStructure: true, payments: true }, orderBy: { feeStructure: { dueDate: "asc" } } },
+              feeInstalments: { include: { feeStructure: true, payments: true } },
+              feeAdjustments: { include: { payments: true } },
             },
           },
         },
@@ -183,39 +169,8 @@ async function ParentFeesView() {
   });
 
   const students = parent?.studentLinks.map((l) => l.student) ?? [];
-  const [showDiscounts, school] = await Promise.all([
-    hasFeature(session!.user.schoolId, "fees.discountsAndFines"),
-    sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { feeLateFinePerDay: true, feeLateFineGraceDays: true } }),
-  ]);
-
-  const studentFeeData = await Promise.all(
-    students.map(async (s) => {
-      const structures = s.feeInstalments.map((fi) => ({
-        id: fi.id,
-        term: fi.feeStructure.term,
-        amount: fi.amount,
-        dueDate: fi.feeStructure.dueDate,
-        paid: fi.payments.reduce((sm, p) => sm + Number(p.amount), 0) >= Number(fi.amount),
-      }));
-      const total = structures.reduce((sum, fs) => sum + Number(fs.amount), 0);
-      const paid = s.feePayments.reduce((sum, p) => sum + Number(p.amount), 0);
-      const paidTerms = new Set(structures.filter((fs) => fs.paid).map((fs) => fs.id));
-
-      let discountAmount = 0;
-      let lateFine = 0;
-      if (showDiscounts) {
-        const discounts = await sdb.feeDiscount.findMany({ where: { studentId: s.id } });
-        discountAmount = computeDiscountAmount(total, discounts.map((d) => ({ valueType: d.valueType, value: Number(d.value) })));
-        lateFine = computeLateFine(
-          s.feeInstalments.map((fi) => ({ amount: Number(fi.amount), dueDate: fi.feeStructure.dueDate, paid: fi.payments.reduce((sm, p) => sm + Number(p.amount), 0) })),
-          school?.feeLateFinePerDay ? Number(school.feeLateFinePerDay) : null,
-          school?.feeLateFineGraceDays ?? null
-        );
-      }
-      const netTotal = Math.max(0, total - discountAmount + lateFine);
-      return { student: s, structures, total: netTotal, paid, paidTerms, discountAmount, lateFine };
-    })
-  );
+  const fineRule = await loadFineRule(sdb, session!.user.schoolId!);
+  const today = todayISTDate();
 
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18 }}>
@@ -223,49 +178,21 @@ async function ParentFeesView() {
         Fees
       </div>
       {students.length === 0 && <div style={{ color: "var(--muted)" }}>No students linked to your account.</div>}
-      {studentFeeData.map(({ student: s, structures, total, paid, paidTerms, discountAmount, lateFine }) => {
+      {students.map((s) => {
+        const dues = buildDues(s.feeInstalments, s.feeAdjustments, fineRule, today);
+        const totals = totalDues(dues);
         return (
           <div key={s.id} className="card" style={{ padding: 20 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
               <div style={{ fontSize: 15.5, fontWeight: 700 }}>{studentName(s)}</div>
               <div style={{ textAlign: "right" }}>
                 <div className="mono" style={{ fontSize: 13, color: "var(--muted)" }}>
-                  {formatINR(paid)} / {formatINR(total)}
+                  {formatINR(totals.paid)} paid of {formatINR(totals.total)}
                 </div>
-                {(discountAmount > 0 || lateFine > 0) && (
-                  <div style={{ fontSize: 10.5, color: "var(--muted)" }}>
-                    {discountAmount > 0 && <span style={{ color: "var(--good)" }}>−{formatINR(discountAmount)} discount</span>}
-                    {discountAmount > 0 && lateFine > 0 && " · "}
-                    {lateFine > 0 && <span style={{ color: "var(--critical)" }}>+{formatINR(lateFine)} late fine</span>}
-                  </div>
-                )}
+                {totals.pending > 0 && <div style={{ fontSize: 11.5, fontWeight: 600, color: totals.hasOverdue ? "var(--critical)" : "var(--warn)" }}>{formatINR(totals.pending)} to pay</div>}
               </div>
             </div>
-            {structures.length === 0 ? (
-              <div style={{ color: "var(--muted)", fontSize: 13.5 }}>No fee instalments generated yet for this student.</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {structures.map((fs) => {
-                  const paidThis = paidTerms.has(fs.id);
-                  const overdue = !paidThis && fs.dueDate < todayISTDate();
-                  const style = FEE_STATUS_STYLE[paidThis ? "PAID" : overdue ? "OVERDUE" : "PENDING"];
-                  return (
-                    <div key={fs.id} className="m-row" style={{ display: "grid", gridTemplateColumns: "1.6fr 0.9fr auto", alignItems: "center", gap: 10, padding: "10px 12px", background: "var(--paper)", borderRadius: 8 }}>
-                      <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>{fs.term}</div>
-                        <div style={{ fontSize: 10.5, color: "var(--faint)" }}>{paidThis ? "Paid" : `Due ${formatIST(fs.dueDate, { day: "2-digit", month: "short" })}`}</div>
-                      </div>
-                      <div className="mono" style={{ fontWeight: 700, textAlign: "right" }}>
-                        {formatINR(Number(fs.amount))}
-                      </div>
-                      <span className="pill" style={{ background: style.bg, color: style.fg }}>
-                        {style.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {dues.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13.5 }}>No fees have been set for this student yet.</div> : <FeeDuesList dues={dues} />}
           </div>
         );
       })}

@@ -1312,6 +1312,7 @@ One row per holiday or special day, whatever dates and people it covers. It neve
 | `description` | `String` |  |
 | `amount` | `Decimal` | @db.Decimal(10, 2) |
 | `addedOn` | `DateTime` | @default(now()) @map("added_on") |
+| `discountAmount` | `Decimal` | @default(0) @map("discount_amount") @db.Decimal(12, 2) |
 
 ### `DashboardReminder`
 

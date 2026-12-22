@@ -1,17 +1,17 @@
 "use client";
 
-import { todayIST, formatIST } from "@/lib/ist";
-import { useKeepFormValues } from "@/components/form/useKeepFormValues";
+import { useState, useTransition } from "react";
+import { formatIST } from "@/lib/ist";
 import { toast } from "@/components/Toaster";
 import { unwrap } from "@/lib/unwrap";
 import { friendlyError } from "@/lib/friendly-error";
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { recordPayment, type PaymentFormState } from "./actions";
-import { addFeeDiscount, removeFeeDiscount, addFeeAdjustment, removeFeeAdjustment } from "./depth-actions";
 import type { DiscountKind, DiscountValueType } from "@prisma/client";
+import type { Due, FineRule } from "@/lib/fee-dues";
+import AddFeeModal from "./AddFeeModal";
+import RecordPaymentForm from "./RecordPaymentForm";
+import { addFeeDiscount, removeFeeAdjustment, removeFeeDiscount } from "./depth-actions";
 
-type Discount = { id: string; kind: DiscountKind; valueType: DiscountValueType; value: number; note: string | null };
-type Adjustment = { id: string; description: string; amount: number };
+type Discount = { id: string; kind: DiscountKind; valueType: DiscountValueType; value: number; target: string };
 type Row = {
   id: string;
   name: string;
@@ -22,13 +22,10 @@ type Row = {
   total: number;
   paid: number;
   pending: number;
-  discountAmount: number;
-  lateFine: number;
-  adjustmentAmount: number;
   status: "PAID" | "PENDING" | "OVERDUE" | "NONE";
-  recentPayments: { paidOn: string; method: string; amount: number }[];
+  dues: Due[];
+  recentPayments: { id: string; paidOn: string; method: string; amount: number; label: string }[];
   discounts: Discount[];
-  adjustments: Adjustment[];
 };
 
 function toCsv(rows: Row[]): string {
@@ -53,11 +50,11 @@ function formatINR(n: number) {
   return `₹${Math.round(n).toLocaleString("en-IN")}`;
 }
 
-const initialState: PaymentFormState = {};
-
 export default function FeesView({
   rows,
   canEdit,
+  isAdmin,
+  fineRule,
   showDiscounts,
   showGst,
   gstNumber,
@@ -65,6 +62,8 @@ export default function FeesView({
 }: {
   rows: Row[];
   canEdit: boolean;
+  isAdmin: boolean;
+  fineRule: FineRule;
   showDiscounts: boolean;
   showGst: boolean;
   gstNumber: string | null;
@@ -76,47 +75,56 @@ export default function FeesView({
   // once Next re-fetches `rows` — no stale snapshot frozen at selection time.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = rows.find((r) => r.id === selectedId) ?? null;
-  const [state, formAction, pending] = useActionState(recordPayment, initialState);
-  const keep = useKeepFormValues(state);
   const [, startTransition] = useTransition();
-  const [discountKind, setDiscountKind] = useState<DiscountKind>("SCHOLARSHIP" as DiscountKind);
-  const [discountType, setDiscountType] = useState<DiscountValueType>("PERCENT" as DiscountValueType);
+  const [discountTarget, setDiscountTarget] = useState("");
+  const [discountKind, setDiscountKind] = useState<DiscountKind>("SCHOLARSHIP");
+  const [discountType, setDiscountType] = useState<DiscountValueType>("PERCENT");
   const [discountValue, setDiscountValue] = useState("");
-  const [chargeDesc, setChargeDesc] = useState("");
-  const [chargeAmount, setChargeAmount] = useState("");
+  const [discountError, setDiscountError] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState("");
   const [pendingOnly, setPendingOnly] = useState(false);
-  const [chargeError, setChargeError] = useState<string | null>(null);
+  // The Add fee popup: closed, or open with a student already ticked.
+  const [addFeeFor, setAddFeeFor] = useState<{ studentId: string | null } | null>(null);
 
-  useEffect(() => {
-    if (state.success) setSelectedId(null);
-  }, [state.success]);
-
-  function addDiscount() {
-    if (!selected || !discountValue) return;
-    startTransition(async () => {
-      try {
-        unwrap(await addFeeDiscount(selected.id, discountKind, discountType, Number(discountValue), ""));
-      } catch (e) {
-        toast.error(friendlyError(e));
-      }
-    });
+  function select(id: string | null) {
+    setSelectedId(id);
+    setDiscountTarget("");
     setDiscountValue("");
+    setDiscountError(null);
   }
 
-  function addCharge() {
+  const added = selected?.dues.filter((d) => d.kind === "added") ?? [];
+  // A discount can go on any fee that still has something to pay.
+  const discountTargets = selected
+    ? [
+        ...["Tuition", "Transport"].filter((h) => selected.dues.some((d) => d.kind === "term" && d.head === h && d.outstanding > 0)).map((h) => ({ value: h, label: h })),
+        ...added.filter((d) => d.outstanding > 0).map((d) => ({ value: d.key, label: d.label })),
+      ]
+    : [];
+
+  function addDiscount() {
     if (!selected) return;
-    if (!chargeDesc.trim()) return setChargeError("Describe the charge, e.g. Lab breakage.");
-    if (!chargeAmount || !(Number(chargeAmount) > 0)) return setChargeError("Enter an amount more than ₹0.");
-    setChargeError(null);
+    if (!discountTarget) return setDiscountError("Choose which fee to reduce.");
+    if (!(Number(discountValue) > 0)) return setDiscountError("Enter a discount more than 0.");
+    setDiscountError(null);
     const studentId = selected.id;
     startTransition(async () => {
       try {
-        unwrap(await addFeeAdjustment(studentId, chargeDesc, Number(chargeAmount)));
-        setChargeDesc("");
-        setChargeAmount("");
+        unwrap(await addFeeDiscount(studentId, discountTarget, discountKind, discountType, Number(discountValue), ""));
+        setDiscountValue("");
+        setDiscountTarget("");
       } catch (e) {
-        setChargeError(friendlyError(e, "Could not add the charge. Please try again."));
+        setDiscountError(friendlyError(e, "Could not add the discount. Please try again."));
+      }
+    });
+  }
+
+  function run(action: () => Promise<{ error?: string }>) {
+    startTransition(async () => {
+      try {
+        unwrap(await action());
+      } catch (e) {
+        toast.error(friendlyError(e));
       }
     });
   }
@@ -156,6 +164,11 @@ export default function FeesView({
           <span onClick={exportCsv} style={{ fontSize: 12, fontWeight: 700, color: "var(--marigold-deep)", cursor: "pointer" }}>
             Export CSV ↓
           </span>
+          {canEdit && (
+            <button type="button" onClick={() => setAddFeeFor({ studentId: null })} style={{ fontSize: 12, fontWeight: 700, background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", cursor: "pointer" }}>
+              + Add fee
+            </button>
+          )}
         </div>
         <div className="m-thead" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 1fr", padding: "13px 20px", borderBottom: "1px solid var(--line)", fontSize: 10.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
           <div>Student</div>
@@ -173,7 +186,7 @@ export default function FeesView({
             return (
               <div
                 key={r.id}
-                onClick={() => canEdit && setSelectedId(r.id)}
+                onClick={() => canEdit && select(r.id)}
                 className="m-row" style={{
                   display: "grid",
                   gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 1fr",
@@ -214,10 +227,10 @@ export default function FeesView({
       </div>
 
       {canEdit && (
-        <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16, position: "relative" }}>
+        <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16, position: "relative", overflowY: "auto" }}>
           {selected ? (
             <>
-              <span onClick={() => setSelectedId(null)} style={{ position: "absolute", top: 14, right: 14, width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, color: "var(--muted)", cursor: "pointer" }}>
+              <span onClick={() => select(null)} style={{ position: "absolute", top: 14, right: 14, width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, color: "var(--muted)", cursor: "pointer" }}>
                 ×
               </span>
               <div>
@@ -226,18 +239,41 @@ export default function FeesView({
                   {selected.name} · {selected.className}
                   {selected.leftLabel ? ` · left school (${selected.leftLabel})` : ""} · {formatINR(selected.pending)} pending
                 </div>
-                {(selected.discountAmount > 0 || selected.lateFine > 0) && (
-                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                    {selected.discountAmount > 0 && <span style={{ color: "var(--good)" }}>−{formatINR(selected.discountAmount)} discount</span>}
-                    {selected.discountAmount > 0 && selected.lateFine > 0 && " · "}
-                    {selected.lateFine > 0 && <span style={{ color: "var(--critical)" }}>+{formatINR(selected.lateFine)} late fine</span>}
-                  </div>
-                )}
                 {showGst && gstRatePercent != null && (
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
                     Incl. GST @ {gstRatePercent}%{gstNumber && ` · GSTIN ${gstNumber}`} — tax component ≈ {formatINR((selected.pending * gstRatePercent) / (100 + gstRatePercent))}
                   </div>
                 )}
+              </div>
+
+              <RecordPaymentForm key={selected.id} studentId={selected.id} dues={selected.dues} fineRule={fineRule} isAdmin={isAdmin} onDone={() => select(null)} />
+
+              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Added fees</div>
+                  {!selected.leftLabel && (
+                    <button type="button" onClick={() => setAddFeeFor({ studentId: selected.id })} style={{ background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 700, color: "var(--marigold-deep)", cursor: "pointer" }}>
+                      + Add fee
+                    </button>
+                  )}
+                </div>
+                {added.length === 0 && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>None added.</div>}
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {added.map((a) => (
+                    <div key={a.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 }}>
+                      <span style={{ overflowWrap: "anywhere" }}>
+                        {a.label} — {formatINR(a.gross)}
+                      </span>
+                      {a.paid > 0 ? (
+                        <span style={{ color: "var(--good)", fontWeight: 600, whiteSpace: "nowrap" }}>{a.outstanding > 0 ? `${formatINR(a.paid)} paid` : "Paid"}</span>
+                      ) : (
+                        <button type="button" onClick={() => confirm(`Remove ${a.label} (${formatINR(a.gross)}) from ${selected.name}?`) && run(() => removeFeeAdjustment(a.id))} style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--critical)", cursor: "pointer", fontWeight: 700 }}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {showDiscounts && (
@@ -246,109 +282,57 @@ export default function FeesView({
                   {selected.discounts.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
                       {selected.discounts.map((d) => (
-                        <div key={d.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                          <span>
-                            {d.kind[0] + d.kind.slice(1).toLowerCase()} — {d.valueType === "PERCENT" ? `${d.value}%` : formatINR(d.value)}
+                        <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 }}>
+                          <span style={{ overflowWrap: "anywhere" }}>
+                            {d.kind[0] + d.kind.slice(1).toLowerCase()} — {d.valueType === "PERCENT" ? `${d.value}%` : formatINR(d.value)} off {d.target}
                           </span>
-                          <span onClick={() => startTransition(() => removeFeeDiscount(d.id))} style={{ color: "var(--critical)", cursor: "pointer", fontWeight: 700 }}>
+                          <button type="button" onClick={() => run(() => removeFeeDiscount(d.id))} style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--critical)", cursor: "pointer", fontWeight: 700 }}>
                             Remove
-                          </span>
+                          </button>
                         </div>
                       ))}
                     </div>
                   )}
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <select value={discountKind} onChange={(e) => setDiscountKind(e.target.value as DiscountKind)} style={{ fontSize: 11.5, padding: "4px 6px" }}>
-                      <option value="SCHOLARSHIP">Scholarship</option>
-                      <option value="SIBLING">Sibling</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                    <select value={discountType} onChange={(e) => setDiscountType(e.target.value as DiscountValueType)} style={{ fontSize: 11.5, padding: "4px 6px" }}>
-                      <option value="PERCENT">%</option>
-                      <option value="FLAT">₹ flat</option>
-                    </select>
-                    <input className="in" type="number" min={0} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="Value" style={{ width: 70, fontSize: 11.5, padding: "4px 6px" }} />
-                    <button type="button" onClick={addDiscount} style={{ fontSize: 11.5, fontWeight: 700, background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 6, padding: "4px 10px", cursor: "pointer" }}>
-                      Add
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {showDiscounts && (
-                <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-                  <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Additional charges</div>
-                  {selected.adjustments.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
-                      {selected.adjustments.map((a) => (
-                        <div key={a.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                          <span>
-                            {a.description} — {formatINR(a.amount)}
-                          </span>
-                          <span onClick={() => startTransition(() => removeFeeAdjustment(a.id))} style={{ color: "var(--critical)", cursor: "pointer", fontWeight: 700 }}>
-                            Remove
-                          </span>
-                        </div>
-                      ))}
+                  {discountTargets.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing left to pay, so there is no fee to reduce.</div>
+                  ) : (
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <select aria-label="Fee to reduce" value={discountTarget} onChange={(e) => setDiscountTarget(e.target.value)} style={{ fontSize: 11.5, padding: "4px 6px", maxWidth: 150 }}>
+                        <option value="">Which fee?</option>
+                        {discountTargets.map((t) => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select aria-label="Discount type" value={discountKind} onChange={(e) => setDiscountKind(e.target.value as DiscountKind)} style={{ fontSize: 11.5, padding: "4px 6px" }}>
+                        <option value="SCHOLARSHIP">Scholarship</option>
+                        <option value="SIBLING">Sibling</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                      <select aria-label="Percent or rupees" value={discountType} onChange={(e) => setDiscountType(e.target.value as DiscountValueType)} style={{ fontSize: 11.5, padding: "4px 6px" }}>
+                        <option value="PERCENT">%</option>
+                        <option value="FLAT">₹ flat</option>
+                      </select>
+                      <input className="in" type="number" min={0} aria-label="Discount value" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="Value" style={{ width: 70, fontSize: 11.5, padding: "4px 6px" }} />
+                      <button type="button" onClick={addDiscount} style={{ fontSize: 11.5, fontWeight: 700, background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 6, padding: "4px 10px", cursor: "pointer" }}>
+                        Add
+                      </button>
                     </div>
                   )}
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <input className="in" value={chargeDesc} onChange={(e) => setChargeDesc(e.target.value)} placeholder="e.g. Lab breakage charge" style={{ flex: 1, minWidth: 130, fontSize: 11.5, padding: "4px 6px" }} />
-                    <input className="in mono" type="number" min={0} value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="₹" style={{ width: 80, fontSize: 11.5, padding: "4px 6px" }} />
-                    <button type="button" onClick={addCharge} style={{ fontSize: 11.5, fontWeight: 700, background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 6, padding: "4px 10px", cursor: "pointer" }}>
-                      Add charge
-                    </button>
-                  </div>
-                  {chargeError && <div role="alert" style={{ marginTop: 4, fontSize: 11.5, fontWeight: 600, color: "var(--critical)" }}>{chargeError}</div>}
+                  {discountError && <div role="alert" style={{ marginTop: 4, fontSize: 11.5, fontWeight: 600, color: "var(--critical)" }}>{discountError}</div>}
                 </div>
               )}
 
-              <form ref={keep.ref} onSubmit={keep.capture} action={formAction} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <input type="hidden" name="studentId" value={selected.id} />
-                <label className="field">
-                  Amount received
-                  <input className="in mono" name="amount" type="number" min={0} step={1} placeholder="0" required />
-                </label>
-                <label className="field">
-                  Payment method
-                  <select className="in" name="method" defaultValue="Bank Transfer">
-                    <option>Bank Transfer</option>
-                    <option>UPI</option>
-                    <option>Cash</option>
-                    <option>Cheque</option>
-                    <option>Card</option>
-                  </select>
-                </label>
-                <label className="field">
-                  Reference / receipt no.
-                  <input className="in mono" name="referenceNo" type="text" placeholder="TXN-88213" />
-                </label>
-                <label className="field">
-                  Date received
-                  <input className="in mono" name="paidOn" type="date" defaultValue={todayIST()} />
-                </label>
-                {state.error && (
-                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--critical)", background: "var(--critical-tint)", border: "1px solid var(--critical-border)", borderRadius: 8, padding: "8px 11px" }}>
-                    {state.error}
-                  </p>
-                )}
-                <button
-                  type="submit"
-                  disabled={pending}
-                  style={{ background: "var(--marigold)", color: "#fff", border: "none", borderRadius: 8, padding: 10, textAlign: "center", fontSize: 13.5, fontWeight: 700, cursor: pending ? "default" : "pointer", opacity: pending ? 0.7 : 1 }}
-                >
-                  {pending ? "Recording…" : "Record Payment"}
-                </button>
-              </form>
               <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginTop: 2 }}>
                 <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10 }}>Recent payments</div>
                 {selected.recentPayments.length === 0 ? (
                   <div style={{ fontSize: 12.5, color: "var(--muted)" }}>No payments recorded yet.</div>
                 ) : (
-                  selected.recentPayments.map((p, i) => (
-                    <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 8 }}>
+                  selected.recentPayments.map((p) => (
+                    <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, marginBottom: 8 }}>
                       <span style={{ color: "var(--muted)" }}>
-                        {formatIST(p.paidOn, { day: "2-digit", month: "short" })} · {p.method}
+                        {formatIST(p.paidOn, { day: "2-digit", month: "short" })} · {p.label} · {p.method}
                       </span>
                       <span className="mono" style={{ fontWeight: 600 }}>
                         {formatINR(p.amount)}
@@ -363,6 +347,8 @@ export default function FeesView({
           )}
         </div>
       )}
+
+      {addFeeFor && <AddFeeModal students={rows.filter((r) => r.leftLabel === null)} preselected={addFeeFor.studentId} onClose={() => setAddFeeFor(null)} />}
     </div>
   );
 }

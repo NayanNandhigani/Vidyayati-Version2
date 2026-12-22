@@ -1,16 +1,18 @@
 import type { Prisma } from "@prisma/client";
 import type { ScopedDb } from "./tenant-db";
 import { scopedCreateData } from "./tenant-db";
+import { splitProportionally } from "./fee-dues";
+import { loadFineRule, syncStudentFees } from "./fee-sync";
+import { todayISTDate } from "./ist";
 
-// Fee heads billed as a flat amount per eligible student (the FeeStructure
-// row's own `amount`, or for Transport the student's route fee), rather
-// than split proportionally against the student's chargedFee. Only students with the matching assignment are
-// eligible. Any other head (including the default "Tuition") is billed
-// proportionally — see computeAndApply below.
-const FLAT_HEAD_ELIGIBILITY: Record<string, "transport" | "hostel"> = {
-  Transport: "transport",
-  Hostel: "hostel",
-};
+// The only fees set per class (Nayan, 2026-12-22): Tuition splits the
+// student's charged fee (or the class fee) across its terms; Transport
+// splits the yearly fee of the student's bus route. Every other fee (exam,
+// admission, hostel...) is added to the students it applies to, by name and
+// amount, as a FeeAdjustment. Instalments left over from any other plan
+// head are never created, changed or removed here.
+export const PLAN_HEADS = ["Tuition", "Transport"] as const;
+const isPlanHead = (head: string) => (PLAN_HEADS as readonly string[]).includes(head);
 
 export type InstalmentPlanResult = {
   studentsConsidered: number;
@@ -20,30 +22,10 @@ export type InstalmentPlanResult = {
   flagged: { studentId: string; studentName: string }[];
 };
 
-/**
- * Splits `total` across terms in proportion to their weights, in whole
- * rupees. The last term takes the rounding remainder so the terms always
- * add up to exactly `total` (₹10,000 over three equal terms is
- * 3,333 + 3,333 + 3,334, not 3 × 3,333).
- */
-export function splitProportionally(total: number, weights: number[]): number[] {
-  const weightTotal = weights.reduce((s, w) => s + w, 0);
-  if (weightTotal <= 0) return weights.map(() => 0);
-  const lastWeighted = weights.reduce((last, w, i) => (w > 0 ? i : last), -1);
-  let allocated = 0;
-  return weights.map((w, i) => {
-    if (w <= 0) return 0;
-    if (i === lastWeighted) return total - allocated;
-    const share = Math.round((total * w) / weightTotal);
-    allocated += share;
-    return share;
-  });
-}
-
 async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, opts: { studentId?: string; dryRun: boolean }): Promise<InstalmentPlanResult> {
-  const cls = await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: true } });
+  const cls = await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: true, schoolId: true } });
   const [structures, classFeeDefault, students] = await Promise.all([
-    sdb.feeStructure.findMany({ where: { classId, yearId }, orderBy: [{ dueDate: "asc" }, { term: "asc" }] }),
+    sdb.feeStructure.findMany({ where: { classId, yearId, head: { in: [...PLAN_HEADS] } }, orderBy: [{ dueDate: "asc" }, { term: "asc" }] }),
     sdb.classFeeDefault.findUnique({ where: { yearId_grade: { yearId, grade: cls.grade } } }),
     sdb.student.findMany({
       where: { classId, status: "ACTIVE", ...(opts.studentId ? { id: opts.studentId } : {}) },
@@ -53,7 +35,7 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
         surname: true,
         chargedFee: true,
         transportAssignment: { select: { route: { select: { feeAmount: true } } } },
-        hostelAllocations: { select: { id: true }, take: 1 },
+        _count: { select: { feeDiscounts: true } },
       },
     }),
   ]);
@@ -65,7 +47,7 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
   // including ones from another class (a student who moved section keeps
   // the old section's instalments until they're reconciled here).
   const existing = await sdb.feeInstalment.findMany({
-    where: { studentId: { in: studentIds }, feeStructure: { yearId } },
+    where: { studentId: { in: studentIds }, feeStructure: { yearId, head: { in: [...PLAN_HEADS] } } },
     include: { payments: { select: { id: true }, take: 1 }, feeStructure: { select: { classId: true, head: true, term: true } } },
   });
   const inThisClass = existing.filter((e) => e.feeStructure.classId === classId);
@@ -89,23 +71,19 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
     const studentName = `${student.firstName} ${student.surname}`;
 
     for (const [head, rows] of byHead) {
-      const flatEligibility = FLAT_HEAD_ELIGIBILITY[head];
-      if (flatEligibility === "transport" && !student.transportAssignment) continue;
-      if (flatEligibility === "hostel" && student.hostelAllocations.length === 0) continue;
-
       let amounts: number[];
-      if (flatEligibility === "transport") {
-        // Each route bills its own fee (Nayan, 2026-12-13): the route's
-        // fee is charged for every term of the grade's Transport plan, which
-        // supplies the terms and due dates. A route with no fee set falls
-        // back to the plan's own amount.
-        const routeFee = student.transportAssignment?.route.feeAmount;
-        amounts = rows.map((r) => (routeFee != null ? Number(routeFee) : Number(r.amount)));
-      } else if (flatEligibility !== undefined) {
-        amounts = rows.map((r) => Number(r.amount));
+      const planAmounts = rows.map((r) => Number(r.amount));
+      if (head === "Transport") {
+        if (!student.transportAssignment) continue;
+        // A route's fee is for the whole year (Nayan, 2026-12-22), shared
+        // out over the class's Transport terms so every student on a route
+        // pays the same total however many terms their class has. A route
+        // with no fee set falls back to the plan's own amounts.
+        const routeFee = student.transportAssignment.route.feeAmount;
+        amounts = routeFee != null ? splitProportionally(Number(routeFee), planAmounts.some((a) => a > 0) ? planAmounts : planAmounts.map(() => 1)) : planAmounts;
       } else {
         if (effectiveTotal == null) continue; // no charged/actual fee set yet — nothing to bill
-        amounts = splitProportionally(effectiveTotal, rows.map((r) => Number(r.amount)));
+        amounts = splitProportionally(effectiveTotal, planAmounts);
       }
 
       rows.forEach((row, i) => {
@@ -131,7 +109,7 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
 
   // Unpaid instalments nobody should owe any more: left behind in a
   // previous section, or no longer due here (charged fee set to 0,
-  // transport/hostel assignment removed). Paid ones are never removed —
+  // transport assignment removed). Paid ones are never removed —
   // they're the payment history.
   const toRemove = [
     ...fromOtherClass.filter((e) => e.payments.length === 0),
@@ -147,6 +125,13 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
     if (toRemove.length > 0) await sdb.feeInstalment.deleteMany({ where: { id: { in: toRemove } } });
     if (toCreate.length > 0) await sdb.feeInstalment.createMany({ data: toCreate });
     for (const u of toUpdate) await sdb.feeInstalment.update({ where: { id: u.id }, data: { amount: u.amount } });
+
+    // Discounts are a share of the terms, so they follow the new amounts.
+    const discounted = students.filter((st) => st._count.feeDiscounts > 0);
+    if (discounted.length > 0) {
+      const rule = await loadFineRule(sdb, cls.schoolId);
+      for (const st of discounted) await syncStudentFees(sdb, st.id, rule, todayISTDate());
+    }
   }
 
   return result;
@@ -169,10 +154,9 @@ export async function generateInstalmentsForStudent(sdb: ScopedDb, studentId: st
 
 /**
  * Refreshes one student's instalments in their current class, e.g. after a
- * transport or hostel assignment changes. The flat "Transport" and "Hostel"
- * heads are only billed to students with that assignment, so without this
- * an assign/unassign only showed up after someone regenerated the whole
- * class. Paid instalments are never touched; non-active students are skipped.
+ * transport assignment changes. Transport is only billed to students on a
+ * route, so without this an assign/unassign only showed up after someone
+ * regenerated the whole class. Paid instalments are never touched; non-active students are skipped.
  */
 export async function refreshInstalmentsForStudent(sdb: ScopedDb, studentId: string): Promise<InstalmentPlanResult | null> {
   const student = await sdb.student.findUnique({ where: { id: studentId }, select: { classId: true, class: { select: { yearId: true } } } });
@@ -190,6 +174,7 @@ export type FeePlanTerm = { term: string; amount: number; dueDate: string };
  * which case nothing is changed and an error names the term.
  */
 export async function applyFeePlan(sdb: ScopedDb, yearId: string, grade: string, head: string, terms: FeePlanTerm[]): Promise<InstalmentPlanResult | { error: string }> {
+  if (!isPlanHead(head)) return { error: "Class plans are only for Tuition and Transport. Use Add fee on the Fees page for any other fee." };
   const names = terms.map((t) => t.term.trim());
   const duplicate = names.find((n, i) => names.indexOf(n) !== i);
   if (duplicate) return { error: `"${duplicate}" appears twice. Each term needs a different name.` };
@@ -205,7 +190,7 @@ export async function applyFeePlan(sdb: ScopedDb, yearId: string, grade: string,
       select: { feeInstalment: { select: { feeStructure: { select: { term: true } } } } },
       distinct: ["feeInstalmentId"],
     });
-    const paidTerms = Array.from(new Set(paid.map((p) => p.feeInstalment.feeStructure.term)));
+    const paidTerms = Array.from(new Set(paid.map((p) => p.feeInstalment!.feeStructure.term)));
     if (paidTerms.length > 0) {
       return { error: `Payments have already been recorded against ${paidTerms.join(", ")}, so ${paidTerms.length === 1 ? "it" : "they"} can't be removed or renamed. Add ${paidTerms.length === 1 ? "it" : "them"} back to the plan and save again.` };
     }
@@ -239,30 +224,4 @@ export async function regenerateInstalmentsForGrade(sdb: ScopedDb, yearId: strin
     total.flagged.push(...r.flagged);
   }
   return total;
-}
-
-export type OpenInstalment = { id: string; amount: number; paid: number };
-
-/**
- * Spreads one payment across a student's instalments, oldest due first, so
- * a parent paying two terms at once is recorded against both. Returns the
- * per-instalment split, or an error if the payment is more than the
- * student owes in total.
- */
-export function allocatePayment(instalments: OpenInstalment[], amount: number): { allocations: { instalmentId: string; amount: number; settles: boolean }[] } | { error: string } {
-  const open = instalments.filter((fi) => fi.paid < fi.amount);
-  const outstanding = open.reduce((s, fi) => s + (fi.amount - fi.paid), 0);
-  if (open.length === 0) return { error: "This student has no outstanding fees to apply a payment to." };
-  if (amount > outstanding + 1e-9) return { error: `This payment is more than the student owes (₹${outstanding.toFixed(2)} outstanding in total).` };
-
-  const allocations: { instalmentId: string; amount: number; settles: boolean }[] = [];
-  let left = amount;
-  for (const fi of open) {
-    if (left <= 1e-9) break;
-    const due = fi.amount - fi.paid;
-    const part = Math.min(due, left);
-    allocations.push({ instalmentId: fi.id, amount: Math.round(part * 100) / 100, settles: part >= due - 1e-9 });
-    left -= part;
-  }
-  return { allocations };
 }

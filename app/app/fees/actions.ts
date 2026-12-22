@@ -2,82 +2,84 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import { auth } from "@/auth";
 import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { studentName } from "@/lib/format";
-import { allocatePayment } from "@/lib/fee-instalments";
+import { UserError, runAction } from "@/lib/action-result";
+import { buildDues, checkPaymentLines, round2, type PaymentLine } from "@/lib/fee-dues";
+import { loadFineRule, syncStudentFees } from "@/lib/fee-sync";
+import { isFutureDateIST, parseDateOnly } from "@/lib/ist";
 
-export type PaymentFormState = { error?: string; success?: boolean };
+const METHODS = ["Bank Transfer", "UPI", "Cash", "Cheque", "Card"];
 
-export async function recordPayment(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
-  await requireModuleAccess("Fees", "EDIT");
-  const sdb = await getScopedDb();
+/**
+ * Records one payment against the fees staff ticked (Nayan, 2026-12-22:
+ * staff choose what each payment is for). One FeePayment row per ticked
+ * line, with a single Accounts income row for the total.
+ */
+export async function recordPayment(input: { studentId: string; lines: PaymentLine[]; method: string; referenceNo: string; paidOn: string }) {
+  return runAction(async () => {
+    await requireModuleAccess("Fees", "EDIT");
+    const session = await auth();
+    const schoolId = session!.user.schoolId!;
+    if (!METHODS.includes(input.method)) throw new UserError("Choose a payment method.");
+    const paidOn = parseDateOnly(input.paidOn);
+    if (!paidOn) throw new UserError("Enter the date the payment was received.");
+    if (isFutureDateIST(input.paidOn)) throw new UserError("The date received can't be in the future.");
+    const lines = input.lines.map((l) => ({ key: String(l.key), amount: Number(l.amount) }));
+    const referenceNo = input.referenceNo.trim() || null;
 
-  const studentId = formData.get("studentId");
-  const amountRaw = formData.get("amount");
-  const method = formData.get("method");
-  const referenceNo = formData.get("referenceNo");
-  const paidOnRaw = formData.get("paidOn");
+    const sdb = await getScopedDb();
+    const student = await sdb.student.findUnique({ where: { id: input.studentId }, include: { class: true } });
+    if (!student) throw new UserError("This student no longer exists. Please refresh the page.");
+    const rule = await loadFineRule(sdb, schoolId);
 
-  if (typeof studentId !== "string" || !studentId || typeof amountRaw !== "string" || !amountRaw || typeof method !== "string" || !method) {
-    return { error: "Amount and method are required." };
-  }
-  const amount = Number(amountRaw);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return { error: "Enter a valid amount." };
-  }
-  const paidOn = typeof paidOnRaw === "string" && paidOnRaw ? new Date(paidOnRaw) : new Date();
+    await sdb.$transaction(async (tx) => {
+      // Two people recording for the same student at once take turns, so
+      // the second one sees the first payment before it is checked.
+      await tx.$queryRaw`SELECT id FROM students WHERE id = ${student.id} AND school_id = ${schoolId} FOR UPDATE`;
+      const [instalments, adjustments] = await Promise.all([
+        tx.feeInstalment.findMany({ where: { studentId: student.id }, include: { feeStructure: true, payments: true } }),
+        tx.feeAdjustment.findMany({ where: { studentId: student.id }, include: { payments: true } }),
+      ]);
+      const dues = buildDues(instalments, adjustments, rule, paidOn);
+      const problem = checkPaymentLines(dues, lines);
+      if (problem) throw new UserError(problem);
 
-  const student = await sdb.student.findUniqueOrThrow({ where: { id: studentId }, include: { class: true } });
-
-  const instalments = await sdb.feeInstalment.findMany({
-    where: { studentId },
-    include: { payments: true, feeStructure: true },
-    orderBy: [{ feeStructure: { dueDate: "asc" } }, { createdAt: "asc" }],
-  });
-
-  if (instalments.length === 0) {
-    return { error: "This student has no fee instalments yet — generate them from Academic Management → Fee Structure first." };
-  }
-
-  // One payment can cover several instalments (e.g. two terms paid
-  // together): it's split oldest-due first, one FeePayment row per
-  // instalment, with a single Accounts income row for the full amount.
-  const split = allocatePayment(
-    instalments.map((fi) => ({ id: fi.id, amount: Number(fi.amount), paid: fi.payments.reduce((s, p) => s + Number(p.amount), 0) })),
-    amount
-  );
-  if ("error" in split) return { error: split.error };
-  const reference = typeof referenceNo === "string" && referenceNo ? referenceNo : null;
-
-  await sdb.$transaction([
-    ...split.allocations.map((a) =>
-      sdb.feePayment.create({
-        data: scopedCreateData<Prisma.FeePaymentUncheckedCreateInput>({
-          studentId,
-          feeInstalmentId: a.instalmentId,
-          amount: a.amount,
-          method,
-          referenceNo: reference,
-          paidOn,
-          status: a.settles ? "PAID" : "PARTIAL",
+      const byKey = new Map(dues.map((d) => [d.key, d]));
+      for (const line of lines) {
+        const due = byKey.get(line.key)!;
+        await tx.feePayment.create({
+          data: scopedCreateData<Prisma.FeePaymentUncheckedCreateInput>({
+            studentId: student.id,
+            feeInstalmentId: due.kind === "added" ? null : due.id,
+            isLateFine: due.kind === "fine",
+            feeAdjustmentId: due.kind === "added" ? due.id : null,
+            amount: line.amount,
+            method: input.method,
+            referenceNo,
+            paidOn,
+            status: line.amount >= due.outstanding ? "PAID" : "PARTIAL",
+          }),
+        });
+      }
+      await tx.accountsTransaction.create({
+        data: scopedCreateData<Prisma.AccountsTransactionUncheckedCreateInput>({
+          date: paidOn,
+          description: `Fee payment — ${studentName(student)} (${student.class.grade}-${student.class.section})`,
+          category: "Fees",
+          source: "AUTO_FEES",
+          type: "INCOME",
+          amount: round2(lines.reduce((s, l) => s + l.amount, 0)),
         }),
-      })
-    ),
-    sdb.accountsTransaction.create({
-      data: scopedCreateData<Prisma.AccountsTransactionUncheckedCreateInput>({
-        date: paidOn,
-        description: `Fee payment — ${studentName(student)} (${student.class.grade}-${student.class.section})`,
-        category: "Fees",
-        source: "AUTO_FEES",
-        type: "INCOME",
-        amount,
-      }),
-    }),
-  ]);
+      });
+      await syncStudentFees(tx, student.id, rule, paidOn);
+    }, { timeout: 20_000 });
 
-  revalidatePath("/app/fees");
-  revalidatePath("/app/accounts");
-  revalidatePath("/app/dashboard");
-  return { success: true };
+    revalidatePath("/app/fees");
+    revalidatePath(`/app/students/${student.id}`);
+    revalidatePath("/app/accounts");
+    revalidatePath("/app/dashboard");
+  }, "recordPayment");
 }

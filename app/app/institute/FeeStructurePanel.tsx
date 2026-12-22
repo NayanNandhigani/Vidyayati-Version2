@@ -7,14 +7,14 @@ import { setClassFeeDefault, saveFeeInstalmentPlan, type FeeInstalmentPlanTerm }
 import { unwrap } from "@/lib/unwrap";
 
 type PlanRow = { head: string; term: string; amount: number; dueDate: string };
-export type GradeFeeRow = { grade: string; sectionCount: number; actualFee: number | null; plan: PlanRow[] };
+export type GradeFeeRow = { grade: string; sectionCount: number; actualFee: number | null; plan: PlanRow[]; busStudents: number };
 
 export default function FeeStructurePanel({ grades }: { grades: GradeFeeRow[] }) {
   return (
     <div>
       <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 2 }}>Fee Structure</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
-        Set the actual fee for each class (grade) — shared by every section in it. This is what shows on a student's profile and prepopulates admission approval; a student's charged fee (and scholarship) is set individually per student. Below that, define the instalment plan (terms, amounts and due dates) that generates each student's actual fee instalments.
+        Set each class's yearly Tuition fee, shared by every section, then its Tuition and Transport terms. A student's charged fee (and scholarship) is set on their profile. For any other fee, such as Exam or Hostel, use Add fee on the Fees page.
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {grades.map((g) => (
@@ -63,6 +63,11 @@ function GradeCard({ gradeRow }: { gradeRow: GradeFeeRow }) {
           {saved ? "Saved" : pending ? "Saving…" : "Save"}
         </button>
       </div>
+      {gradeRow.busStudents > 0 && !gradeRow.plan.some((p) => p.head === "Transport") && (
+        <div role="alert" style={{ marginTop: 10, fontSize: 12, fontWeight: 600, color: "var(--warn)" }}>
+          {gradeRow.busStudents} student{gradeRow.busStudents === 1 ? " is" : "s are"} on a bus route but this class has no Transport terms, so their route fee isn&apos;t billed. Choose Transport below and add its terms.
+        </div>
+      )}
       <InstalmentPlanEditor grade={gradeRow.grade} initialPlan={gradeRow.plan} />
     </div>
   );
@@ -70,10 +75,9 @@ function GradeCard({ gradeRow }: { gradeRow: GradeFeeRow }) {
 
 function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPlan: PlanRow[] }) {
   const [pending, startTransition] = useTransition();
-  const heads = Array.from(new Set(["Tuition", ...initialPlan.map((p) => p.head)]));
-  const [head, setHead] = useState(heads[0] ?? "Tuition");
+  const [head, setHead] = useState("Tuition");
   const [terms, setTerms] = useState<FeeInstalmentPlanTerm[]>(() => {
-    const forHead = initialPlan.filter((p) => p.head === (heads[0] ?? "Tuition"));
+    const forHead = initialPlan.filter((p) => p.head === "Tuition");
     return forHead.length > 0 ? forHead.map(({ term, amount, dueDate }) => ({ term, amount, dueDate })) : [{ term: "Term 1", amount: 0, dueDate: "" }];
   });
   const [result, setResult] = useState<{ instalmentsCreated: number; instalmentsUpdated: number; instalmentsRemoved: number; flagged: { studentId: string; studentName: string }[] } | null>(null);
@@ -119,30 +123,17 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
         <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Instalment plan</div>
         <select
           value={head}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "__new__") {
-              const custom = prompt("New fee head name (e.g. Admission, Exam):");
-              if (custom && custom.trim()) switchHead(custom.trim());
-              return;
-            }
-            switchHead(v);
-          }}
+          onChange={(e) => switchHead(e.target.value)}
           style={{ fontSize: 11.5, padding: "4px 6px", borderRadius: 6, border: "1px solid var(--line)" }}
         >
-          {["Tuition", "Transport", "Hostel", "Admission", "Exam", "Other", ...heads.filter((h) => !["Tuition", "Transport", "Hostel", "Admission", "Exam", "Other"].includes(h))].map((h) => (
-            <option key={h} value={h}>
-              {h}
-            </option>
-          ))}
-          <option value="__new__">+ New head…</option>
+          <option value="Tuition">Tuition</option>
+          <option value="Transport">Transport</option>
         </select>
-        {(head === "Transport" || head === "Hostel") && (
-          <span style={{ fontSize: 10.5, color: "var(--faint)" }}>
-            Only billed to students with a {head.toLowerCase()} assignment.
-            {head === "Transport" && " Each term bills the student's route fee; the amount here is used only when a route has no fee set."}
-          </span>
-        )}
+        <span style={{ fontSize: 10.5, color: "var(--faint)" }}>
+          {head === "Transport"
+            ? "Billed to students on a bus route. Each route's yearly fee is split over these terms in proportion to the amounts; a route with no fee set is billed the amounts themselves."
+            : "The class fee is split over these terms in proportion to the amounts."}
+        </span>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

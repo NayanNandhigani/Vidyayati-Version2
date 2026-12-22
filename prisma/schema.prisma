@@ -1083,6 +1083,7 @@ model AcademicYear {
   classes          Class[]
   exams            Exam[]
   feeStructures    FeeStructure[]
+  feeDiscounts     FeeDiscount[]
   classFeeDefaults ClassFeeDefault[]
   terms            Term[]
   academicGrades   AcademicGrade[]
@@ -2024,6 +2025,15 @@ model FeeInstalment {
   amount         Decimal      @db.Decimal(12, 2)
   createdAt      DateTime     @default(now()) @map("created_at")
 
+  // Kept in step by lib/fee-sync.ts, never edited directly: what discounts
+  // take off this term, the day it was fully cleared (null while anything is
+  // owed), and the late fine fixed on that day. While the term is unpaid the
+  // fine is worked out live instead (lib/fee-dues.ts).
+  discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  settledOn      DateTime? @map("settled_on")
+  lateFineAmount Decimal   @default(0) @map("late_fine_amount") @db.Decimal(12, 2)
+  lateFineWaived Decimal   @default(0) @map("late_fine_waived") @db.Decimal(12, 2)
+
   payments FeePayment[]
 
   @@unique([studentId, feeStructureId])
@@ -2043,8 +2053,14 @@ model FeePayment {
   school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   studentId       String           @map("student_id")
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeInstalmentId String           @map("fee_instalment_id")
-  feeInstalment   FeeInstalment    @relation(fields: [feeInstalmentId], references: [id], onDelete: Cascade)
+  // A payment is for exactly one of: a term (feeInstalmentId), that term's
+  // late fine (feeInstalmentId + isLateFine), or an added fee
+  // (feeAdjustmentId).
+  feeInstalmentId String?          @map("fee_instalment_id")
+  feeInstalment   FeeInstalment?   @relation(fields: [feeInstalmentId], references: [id], onDelete: Cascade)
+  isLateFine      Boolean          @default(false) @map("is_late_fine")
+  feeAdjustmentId String?          @map("fee_adjustment_id")
+  feeAdjustment   FeeAdjustment?   @relation(fields: [feeAdjustmentId], references: [id], onDelete: NoAction)
   amount          Decimal          @db.Decimal(12, 2)
   method          String
   referenceNo     String?          @map("reference_no")
@@ -2054,6 +2070,7 @@ model FeePayment {
   @@index([schoolId])
   @@index([studentId])
   @@index([feeInstalmentId])
+  @@index([feeAdjustmentId])
   @@map("fee_payments")
 }
 
@@ -2082,7 +2099,16 @@ model FeeDiscount {
   valueType DiscountValueType @map("value_type")
   value     Decimal           @db.Decimal(10, 2) // a percent (0-100) or a flat rupee amount, per valueType
   note      String?
-  createdAt DateTime          @default(now()) @map("created_at")
+
+  // Which fee it reduces: a plan head ("Tuition"/"Transport") in one
+  // academic year, or a single added fee.
+  yearId          String?        @map("year_id")
+  year            AcademicYear?  @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  head            String?
+  feeAdjustmentId String?        @map("fee_adjustment_id")
+  feeAdjustment   FeeAdjustment? @relation(fields: [feeAdjustmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([schoolId])
   @@index([studentId])
@@ -2104,6 +2130,11 @@ model FeeAdjustment {
   description String
   amount      Decimal  @db.Decimal(10, 2)
   addedOn     DateTime @default(now()) @map("added_on")
+
+  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(12, 2) // kept in step by lib/fee-sync.ts
+
+  payments  FeePayment[]
+  discounts FeeDiscount[]
 
   @@index([schoolId])
   @@index([studentId])

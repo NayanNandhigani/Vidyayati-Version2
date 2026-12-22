@@ -40,9 +40,9 @@ export default function NewRouteForm({ vehicles }: { vehicles: { id: string; veh
         <span style={{ fontSize: 11, color: "var(--faint)" }}>Routes on the same vehicle and trip share its seats. A different trip gets the full seat count.</span>
       </label>
       <label className="field">
-        Transport fee (₹/term)
-        <input className="in mono" type="number" min={0} name="feeAmount" placeholder="5000" />
-        <span style={{ fontSize: 11, color: "var(--faint)" }}>Billed to each student on this route, for every term in the grade&apos;s Transport fee plan.</span>
+        Transport fee (₹ per year)
+        <input className="in mono" type="number" min={0} name="feeAmount" placeholder="12000" />
+        <span style={{ fontSize: 11, color: "var(--faint)" }}>Each student on this route pays this for the year, split over their class&apos;s Transport terms.</span>
       </label>
       {state.error && (
         <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--critical)", background: "var(--critical-tint)", border: "1px solid var(--critical-border)", borderRadius: 8, padding: "8px 11px" }}>

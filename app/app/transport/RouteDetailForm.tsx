@@ -65,7 +65,7 @@ export default function RouteDetailForm({ routeId, vehicleId, feeAmount, tripNum
         </select>
       </label>
       <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)" }}>
-        Transport fee (₹/term)
+        Transport fee (₹ per year)
         <input className="in mono" type="number" value={fee} onChange={(e) => setFee(e.target.value)} onBlur={() => save(selectedVehicle, fee, trip)} style={{ width: 90, fontSize: 11.5 }} />
       </label>
     </div>

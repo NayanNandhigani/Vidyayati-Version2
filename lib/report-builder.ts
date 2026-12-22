@@ -1,3 +1,4 @@
+import { paymentLabel } from "./fee-dues";
 // Custom Report Builder (Batch 18) — an entity + filter + column picker,
 // deliberately built instead of a visual drag-and-drop designer (no
 // suitable library, and this gives the same testable outcome: pick what
@@ -49,7 +50,7 @@ export const ENTITY_COLUMNS: Record<BuilderEntity, ColumnDef[]> = {
   feePayments: [
     { key: "student", label: "Student" },
     { key: "class", label: "Class" },
-    { key: "term", label: "Term" },
+    { key: "term", label: "Paid for" },
     { key: "amount", label: "Amount" },
     { key: "method", label: "Method" },
     { key: "paidOn", label: "Paid On" },
@@ -143,14 +144,14 @@ async function runAttendance(sdb: ScopedDb, columns: string[], filters: BuilderF
 async function runFeePayments(sdb: ScopedDb, columns: string[], filters: BuilderFilters): Promise<ReportData> {
   const rows = await sdb.feePayment.findMany({
     where: { ...(filters.classId ? { student: { classId: filters.classId } } : {}), ...(dateRangeWhere(filters) ? { paidOn: dateRangeWhere(filters) } : {}) },
-    include: { student: { include: { class: true } }, feeInstalment: { include: { feeStructure: true } } },
+    include: { student: { include: { class: true } }, feeInstalment: { include: { feeStructure: true } }, feeAdjustment: true },
     orderBy: { paidOn: "desc" },
     take: 2000,
   });
   const cell: Record<string, (r: (typeof rows)[number]) => string | number> = {
     student: (r) => studentName(r.student),
     class: (r) => `${r.student.class.grade}-${r.student.class.section}`,
-    term: (r) => r.feeInstalment.feeStructure.term,
+    term: (r) => paymentLabel(r),
     amount: (r) => formatINR(Number(r.amount)),
     method: (r) => r.method,
     paidOn: (r) => formatDate(r.paidOn),
