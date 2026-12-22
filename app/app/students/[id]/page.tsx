@@ -17,7 +17,7 @@ import ProfileTabs from "./ProfileTabs";
 import StudentActionsPanel from "./StudentActionsPanel";
 import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
-import { setStudentPhoto } from "../../settings/id-card-actions";
+import { setStudentPhoto } from "../../settings/photo-actions";
 import { buildDues, round2, totalDues } from "@/lib/fee-dues";
 import { passwordStatus } from "@/lib/initial-password-value";
 
@@ -143,6 +143,11 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>
             Class {student.class.grade}-{student.class.section} · Adm. No. {student.admissionNo}
           </div>
+          {session!.user.role === "SCHOOL_ADMIN" && (
+            <Link href={`/app/students/${student.id}/id-card`} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)" }}>
+              Print ID card
+            </Link>
+          )}
         </div>
       </div>
 

@@ -71,7 +71,7 @@ async function main() {
   console.log(`\n"Lead Image" certificate template: ${templates.length ? templates.map((t) => `${t._count.issued} issued`).join(", ") : "not found"}`);
   for (const t of templates) {
     if (t._count.issued > 0) {
-      console.log("  ✗ Skipped: certificates were issued from it. Rename it in Settings → Document Editor instead.");
+      console.log("  ✗ Skipped: certificates were issued from it. Rename it in Super Admin → the school → Document Editor instead.");
       continue;
     }
     if (APPLY) {

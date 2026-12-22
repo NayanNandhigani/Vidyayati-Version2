@@ -1,16 +1,14 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { getScopedDb, AUDITED_MODEL_LABEL } from "@/lib/tenant-db";
+import { AUDITED_MODEL_LABEL } from "@/lib/tenant-db";
+import { getSchoolToolsDb } from "@/lib/school-tools";
 import { resolveAuditLabels, formatAuditChanges } from "@/lib/audit-labels";
 import { formatDateTimeIST, istDayStart } from "@/lib/ist";
 import AuditLogTable, { type AuditLogRow } from "@/components/AuditLogTable";
 
-export default async function AuditLogPage({ searchParams }: { searchParams: Promise<{ entityType?: string; actorUserId?: string; from?: string; to?: string }> }) {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") redirect("/app/dashboard");
+export type AuditFilters = { entityType?: string; actorUserId?: string; from?: string; to?: string };
 
-  const params = await searchParams;
-  const sdb = await getScopedDb();
+/** One school's audit log, for its Super Admin page. */
+export default async function SchoolAuditLog({ schoolId, params }: { schoolId: string; params: AuditFilters }) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const [rowsRaw, staffAndAdmins] = await Promise.all([
     sdb.mutationAuditLog.findMany({
@@ -54,21 +52,15 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
       when: formatDateTimeIST(r.occurredAt),
       actorName: r.actor?.name ?? null,
       resolvedLabel: resolved?.label ?? null,
-      href: resolved?.href ?? null,
+      href: null, // the records live in the school portal, which a Super Admin can't open,
       changeLines: changeLines.get(r.id) ?? [],
     };
   });
 
   return (
-    <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18, height: "var(--page-h)", boxSizing: "border-box" }}>
-      <div>
-        <div className="disp" style={{ fontSize: 21 }}>
-          Audit log
-        </div>
-        <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Who changed what, across marks, students, fees, and other sensitive records</div>
-      </div>
-
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <form method="GET" className="card" style={{ padding: 16, display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <input type="hidden" name="tab" value="audit" />
         <label className="field">
           Entity type
           <select className="in" name="entityType" defaultValue={params.entityType ?? ""}>
@@ -104,7 +96,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
         </button>
       </form>
 
-      <div className="card" style={{ padding: 22, flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <div className="card" style={{ padding: 22, overflowX: "auto" }}>
         <AuditLogTable rows={rows} />
       </div>
     </div>

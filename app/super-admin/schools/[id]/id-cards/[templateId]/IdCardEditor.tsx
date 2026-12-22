@@ -14,11 +14,13 @@ import {
   setStudentPhoto,
   setStaffPhoto,
 } from "../../id-card-actions";
-import IdCardElement, { type IdCardElementData } from "./IdCardElement";
+import IdCardElement from "./IdCardElement";
+import { IdCardPrintStyle, type IdCardElementData } from "@/components/IdCardFace";
 
 type PreviewPerson = { id: string; label: string };
 
 export default function IdCardEditor({
+  schoolId,
   templateId,
   audience,
   initialName,
@@ -29,6 +31,7 @@ export default function IdCardEditor({
   sampleCtx,
   previewPeople,
 }: {
+  schoolId: string;
   templateId: string;
   audience: IdCardAudience;
   initialName: string;
@@ -53,7 +56,7 @@ export default function IdCardEditor({
   const fields = mergeFields.map((f) => ({ token: f.token, label: f.label }));
 
   function add(type: IdCardElementType) {
-    startTransition(() => addIdCardElement(templateId, type, { x: 24, y: 24 }));
+    startTransition(() => addIdCardElement(schoolId, templateId, type, { x: 24, y: 24 }));
   }
 
   function onSelectPreview(id: string) {
@@ -66,7 +69,7 @@ export default function IdCardEditor({
     }
     setLoadingPreview(true);
     const fetcher = audience === "STAFF" ? getStaffCardContext : getStudentCardContext;
-    fetcher(id).then((result) => {
+    fetcher(schoolId, id).then((result) => {
       setPreviewCtx(result.ctx);
       setPreviewPhotoPath(result.photoPath);
       setLoadingPreview(false);
@@ -80,26 +83,26 @@ export default function IdCardEditor({
     formData.set("photo", file);
     setLoadingPreview(true);
     const setter = audience === "STAFF" ? setStaffPhoto : setStudentPhoto;
-    setter(previewId, formData).then(() => onSelectPreview(previewId));
+    setter(schoolId, previewId, formData).then(() => onSelectPreview(previewId));
   }
 
   return (
-    <div style={{ background: "#f4f5f7", minHeight: "var(--page-h)" }}>
+    <div style={{ background: "#f4f5f7", minHeight: "100dvh" }}>
       <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 24px", background: "#fff", borderBottom: "1px solid var(--line)", position: "sticky", top: 0, zIndex: 500 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <Link href="/app/settings?panel=idcards" style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", textDecoration: "none" }}>
+          <Link href={`/super-admin/schools/${schoolId}?tab=idcards`} style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", textDecoration: "none" }}>
             ← Back
           </Link>
           <input
             defaultValue={name}
             onChange={(e) => setName(e.target.value)}
-            onBlur={(e) => startTransition(() => renameTemplate(templateId, e.target.value))}
+            onBlur={(e) => startTransition(() => renameTemplate(schoolId, templateId, e.target.value))}
             className="disp"
             style={{ fontSize: 16, border: "none", background: "transparent", outline: "none", width: 220 }}
           />
           <select
             value={orientation}
-            onChange={(e) => startTransition(() => updateTemplateOrientation(templateId, e.target.value as IdCardOrientation))}
+            onChange={(e) => startTransition(() => updateTemplateOrientation(schoolId, templateId, e.target.value as IdCardOrientation))}
             style={{ fontSize: 12, borderRadius: 6, border: "1px solid var(--line)", padding: "5px 8px" }}
           >
             <option value="HORIZONTAL">Horizontal</option>
@@ -110,7 +113,7 @@ export default function IdCardEditor({
             <input
               type="color"
               value={backgroundColor ?? "#e08a2c"}
-              onChange={(e) => startTransition(() => updateTemplateBackground(templateId, e.target.value))}
+              onChange={(e) => startTransition(() => updateTemplateBackground(schoolId, templateId, e.target.value))}
               style={{ width: 26, height: 26, border: "1px solid var(--line)", padding: 0 }}
             />
           </label>
@@ -176,6 +179,7 @@ export default function IdCardEditor({
             <IdCardElement
               key={el.id}
               element={el}
+              schoolId={schoolId}
               templateId={templateId}
               mergeCtx={mergeCtx}
               photoUrl={el.type === "PHOTO" ? photoUrl : null}
@@ -187,13 +191,7 @@ export default function IdCardEditor({
         </div>
       </div>
 
-      <style>{`
-        @media print {
-          body * { visibility: hidden; }
-          #id-card-printable, #id-card-printable * { visibility: visible; }
-          #id-card-printable { position: fixed; top: 20px; left: 20px; box-shadow: none !important; }
-        }
-      `}</style>
+      <IdCardPrintStyle />
     </div>
   );
 }

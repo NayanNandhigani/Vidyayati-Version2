@@ -2,7 +2,7 @@
 
 import { useKeepFormValues } from "@/components/form/useKeepFormValues";
 import { useActionState, useState, useTransition } from "react";
-import { createGradeScale, setActiveGradeScale, createGradeBand, deleteGradeBand, addPresetGradeScale, saveExamFailLabel, type FormState } from "./actions";
+import { createGradeScale, setActiveGradeScale, createGradeBand, deleteGradeBand, addPresetGradeScale, saveExamFailLabel, type FormState } from "./grading-actions";
 import { GRADE_SCALE_PRESETS } from "@/lib/grade-scales";
 import { DEFAULT_FAIL_LABEL } from "@/lib/exam-rules";
 import { toast } from "@/components/Toaster";
@@ -13,13 +13,13 @@ type Scale = { id: string; name: string; isActive: boolean; bands: Band[] };
 
 const initialState: FormState = {};
 
-export default function GradingPanel({ scales, failLabel: initialFailLabel }: { scales: Scale[]; failLabel: string }) {
+export default function GradingPanel({ schoolId, scales, failLabel: initialFailLabel }: { schoolId: string; scales: Scale[]; failLabel: string }) {
   const [failLabel, setFailLabel] = useState(initialFailLabel);
   const [showScaleForm, setShowScaleForm] = useState(false);
   const [showBandForm, setShowBandForm] = useState(false);
-  const [scaleState, scaleAction, scalePending] = useActionState(createGradeScale, initialState);
+  const [scaleState, scaleAction, scalePending] = useActionState(createGradeScale.bind(null, schoolId), initialState);
   const keep1 = useKeepFormValues(scaleState);
-  const [bandState, bandAction, bandPending] = useActionState(createGradeBand, initialState);
+  const [bandState, bandAction, bandPending] = useActionState(createGradeBand.bind(null, schoolId), initialState);
   const keep2 = useKeepFormValues(bandState);
   const [, startTransition] = useTransition();
 
@@ -27,14 +27,14 @@ export default function GradingPanel({ scales, failLabel: initialFailLabel }: { 
 
   function activate(id: string) {
     startTransition(async () => {
-      await setActiveGradeScale(id);
+      await setActiveGradeScale(schoolId, id);
     });
   }
 
   function applyPreset(key: string) {
     startTransition(async () => {
       try {
-        const res = await addPresetGradeScale(key, true);
+        const res = await addPresetGradeScale(schoolId, key, true);
         if (res.error) toast.error(res.error);
         else toast.success("Grade scale is now active. This year's exam results were recalculated.");
       } catch (e) {
@@ -46,7 +46,7 @@ export default function GradingPanel({ scales, failLabel: initialFailLabel }: { 
   function saveFailLabel() {
     startTransition(async () => {
       try {
-        const res = await saveExamFailLabel(failLabel);
+        const res = await saveExamFailLabel(schoolId, failLabel);
         if (res.error) toast.error(res.error);
         else toast.success("Saved.");
       } catch (e) {
@@ -57,7 +57,7 @@ export default function GradingPanel({ scales, failLabel: initialFailLabel }: { 
 
   function removeBand(id: string) {
     startTransition(async () => {
-      await deleteGradeBand(id);
+      await deleteGradeBand(schoolId, id);
     });
   }
 

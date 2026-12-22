@@ -2,14 +2,11 @@ import Link from "next/link";
 import { formatIST } from "@/lib/ist";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
+import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
-import { DEFAULT_TEMPLATE_BODY } from "@/lib/certificates";
+import { ensureStandardCertificateTemplates } from "@/lib/certificates-server";
 import { studentName } from "@/lib/format";
-import { Prisma, CertificateType } from "@prisma/client";
 import GeneratePanel from "./GeneratePanel";
-
-const TYPES: Exclude<CertificateType, "CUSTOM">[] = ["BONAFIDE", "TRANSFER", "CHARACTER", "ACHIEVEMENT"];
 
 export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   const session = await auth();
@@ -23,24 +20,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const canEdit = accessLevel === "EDIT";
   const params = await searchParams;
 
-  // Every school needs these four standard certificate types — provision any
-  // that are missing with sensible default label/title/body on first visit.
-  // A School Admin can rename/rewrite any of them afterward, or add
-  // entirely custom ones, from Settings → Certificate Builder.
-  const existing = await sdb.certificateTemplate.findMany();
-  const missing = TYPES.filter((t) => !existing.some((e) => e.type === t));
-  if (missing.length > 0 && canEdit) {
-    await sdb.certificateTemplate.createMany({
-      data: missing.map((type) =>
-        scopedCreateData<Prisma.CertificateTemplateUncheckedCreateInput>({
-          type,
-          label: DEFAULT_TEMPLATE_BODY[type].label,
-          title: DEFAULT_TEMPLATE_BODY[type].title,
-          bodyText: DEFAULT_TEMPLATE_BODY[type].body,
-        })
-      ),
-    });
-  }
+  if (canEdit) await ensureStandardCertificateTemplates(sdb);
 
   const [templates, students, currentYear, school] = await Promise.all([
     sdb.certificateTemplate.findMany({ include: { _count: { select: { issued: true } } } }),
@@ -75,11 +55,6 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           Certificate generator
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          {canEdit && (
-            <Link href="/app/settings?panel=certificates" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--marigold-deep)", textDecoration: "none" }}>
-              Certificate Builder →
-            </Link>
-          )}
           <span className="mono" style={{ fontSize: 12.5, color: "var(--muted)" }}>
             {totalIssuedThisYear} issued this year
           </span>

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { isSuperAdmin } from "@/lib/school-tools";
 import CanvasEditor from "./CanvasEditor";
 import type { ElementData } from "./CanvasElement";
 
@@ -9,7 +9,7 @@ import type { ElementData } from "./CanvasElement";
 // visitors (no session exists to scope a query from, hence the raw `db`
 // import rather than getScopedDb() when read-only; this is the one
 // legitimate exception documented in lib/tenant-db.ts's own comment).
-// When the visitor IS that exact school's own SCHOOL_ADMIN, this same
+// When the visitor is a Super Admin (Nayan, 2026-12-22), this same
 // route becomes the live editor (CanvasEditor) — one URL, one visual
 // source of truth for what the site looks like, editor and public view
 // alike. Always rendered fresh — this is a live-editable page.
@@ -35,10 +35,8 @@ export default async function SchoolSitePage({ params }: { params: Promise<{ cod
   if (!school) notFound();
 
   const settings = await db.websiteSettings.findUnique({ where: { schoolId: school.id } });
-  const session = await auth();
-  const isOwningAdmin = session?.user.role === "SCHOOL_ADMIN" && session.user.schoolId === school.id;
 
-  if (isOwningAdmin) {
+  if (await isSuperAdmin()) {
     const elements = await db.websiteElement.findMany({ where: { schoolId: school.id }, orderBy: { zIndex: "asc" } });
     const elementData: ElementData[] = elements.map((e) => ({
       id: e.id,
@@ -81,7 +79,7 @@ export default async function SchoolSitePage({ params }: { params: Promise<{ cod
   }
 
   // Everyone else sees only what was last explicitly Published — the
-  // live website_elements rows above are the admin's in-progress draft.
+  // live website_elements rows above are the Super Admin's in-progress draft.
   const snapshot = settings?.publishedSnapshot as unknown as Snapshot | null;
   const elementData = snapshot?.elements ?? [];
   const canvasBg = snapshot?.canvasBackground ?? "#ffffff";

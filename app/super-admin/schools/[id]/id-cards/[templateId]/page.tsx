@@ -1,16 +1,14 @@
 import { redirect, notFound } from "next/navigation";
-import { auth } from "@/auth";
-import { getScopedDb } from "@/lib/tenant-db";
+import { getSchoolToolsDb, isSuperAdmin } from "@/lib/school-tools";
 import { mergeFieldsFor, sampleMergeContext } from "@/lib/id-cards";
 import { listStudentsForPreview, listStaffForPreview } from "../../id-card-actions";
 import IdCardEditor from "./IdCardEditor";
 
-export default async function IdCardTemplateEditorPage({ params }: { params: Promise<{ templateId: string }> }) {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") redirect("/app/dashboard");
+export default async function IdCardTemplateEditorPage({ params }: { params: Promise<{ id: string; templateId: string }> }) {
+  if (!(await isSuperAdmin())) redirect("/super-admin/dashboard");
 
-  const { templateId } = await params;
-  const sdb = await getScopedDb();
+  const { id: schoolId, templateId } = await params;
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const template = await sdb.idCardTemplate.findUnique({
     where: { id: templateId },
@@ -18,10 +16,11 @@ export default async function IdCardTemplateEditorPage({ params }: { params: Pro
   });
   if (!template) notFound();
 
-  const previewPeople = template.audience === "STAFF" ? await listStaffForPreview() : await listStudentsForPreview();
+  const previewPeople = template.audience === "STAFF" ? await listStaffForPreview(schoolId) : await listStudentsForPreview(schoolId);
 
   return (
     <IdCardEditor
+      schoolId={schoolId}
       templateId={template.id}
       audience={template.audience}
       initialName={template.name}

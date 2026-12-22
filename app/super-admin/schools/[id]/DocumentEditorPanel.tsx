@@ -8,7 +8,7 @@ import {
   createCustomCertificateTemplate,
   deleteCertificateTemplate,
   type FormState,
-} from "../certificates/actions";
+} from "./document-editor-actions";
 
 type Template = {
   id: string;
@@ -26,9 +26,9 @@ function assetUrl(path: string) {
   return `/api/certificate-assets/${path}`;
 }
 
-export default function CertificateBuilderPanel({ templates }: { templates: Template[] }) {
+export default function DocumentEditorPanel({ schoolId, templates }: { schoolId: string; templates: Template[] }) {
   const [showForm, setShowForm] = useState(false);
-  const [state, formAction, pending] = useActionState(createCustomCertificateTemplate, initialState);
+  const [state, formAction, pending] = useActionState(createCustomCertificateTemplate.bind(null, schoolId), initialState);
   const keep1 = useKeepFormValues(state);
 
   return (
@@ -39,14 +39,14 @@ export default function CertificateBuilderPanel({ templates }: { templates: Temp
         </div>
         <div style={{ fontSize: 13, color: "var(--muted)" }}>
           Edit the wording and logo of every certificate — including the 4 built-in ones — or add an entirely
-          custom certificate. Every printed certificate is always A4-sized. Changes here show up immediately in
-          the Certificate Generator.
+          custom certificate. Every printed certificate is always A4-sized. Changes here show up immediately on
+          the school's Certificates page.
         </div>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
         {templates.map((t) => (
-          <TemplateCard key={t.id} template={t} />
+          <TemplateCard key={t.id} schoolId={schoolId} template={t} />
         ))}
       </div>
 
@@ -75,20 +75,20 @@ export default function CertificateBuilderPanel({ templates }: { templates: Temp
   );
 }
 
-function TemplateCard({ template }: { template: Template }) {
+function TemplateCard({ schoolId, template }: { schoolId: string; template: Template }) {
   const [expanded, setExpanded] = useState(false);
-  const [state, formAction, pending] = useActionState(updateCertificateTemplate, initialState);
+  const [state, formAction, pending] = useActionState(updateCertificateTemplate.bind(null, schoolId), initialState);
   const keep1 = useKeepFormValues(state);
   const [, startTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   function removeLogo() {
-    startTransition(() => removeCertificateTemplateLogo(template.id));
+    startTransition(() => removeCertificateTemplateLogo(schoolId, template.id));
   }
 
   function handleDelete() {
     startTransition(async () => {
-      const res = await deleteCertificateTemplate(template.id);
+      const res = await deleteCertificateTemplate(schoolId, template.id);
       setDeleteError(res.error ?? null);
     });
   }
