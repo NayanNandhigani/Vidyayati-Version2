@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
-import { ACTIVE_STAFF_WHERE } from "@/lib/staff";
 import { staffFormData, staffFormDocuments } from "@/lib/school-staff-form-data";
 import StaffApplicationForm from "../../StaffApplicationForm";
 
@@ -16,10 +15,7 @@ export default async function EditStaffProfilePage({ params, searchParams }: { p
   const { section } = await searchParams;
 
   const sdb = await getScopedDb();
-  const [p, staff] = await Promise.all([
-    sdb.staffProfile.findFirst({ where: { id }, include: { user: true, profileDocuments: true } }),
-    sdb.staffProfile.findMany({ where: ACTIVE_STAFF_WHERE, include: { user: { select: { name: true } } }, orderBy: { user: { name: "asc" } } }),
-  ]);
+  const p = await sdb.staffProfile.findFirst({ where: { id }, include: { user: true, profileDocuments: true } });
   if (!p) notFound();
 
   return (
@@ -29,7 +25,6 @@ export default async function EditStaffProfilePage({ params, searchParams }: { p
       staffName={p.user.name}
       data={staffFormData(p)}
       documents={staffFormDocuments(p)}
-      managers={staff.map((s) => ({ id: s.id, name: s.user.name }))}
       profileStatus={p.profileStatus}
       reviewNote={p.profileReviewNote ?? ""}
       initialSection={section}

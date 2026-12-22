@@ -2,11 +2,11 @@ import type { Prisma } from "@prisma/client";
 import { formatINR } from "@/lib/format";
 import { formatIST } from "@/lib/ist";
 import { maskAadhaar } from "@/lib/indian";
-import { OTHER_FIELDS, STAFF_DOCUMENTS, STAFF_TYPES, genderFromEnum, maskTail } from "@/lib/school-staff-profile";
+import { STAFF_DOCUMENTS, STAFF_TYPES, genderFromEnum, maskTail } from "@/lib/school-staff-profile";
 import s from "@/app/super-admin/my-profile/profile.module.css";
 import { DocStatusButton, Reveal } from "./StaffProfileClient";
 
-export type StaffForView = Prisma.StaffProfileGetPayload<{ include: { user: true; profileDocuments: true; reportingManager: { include: { user: { select: { name: true } } } } } }>;
+export type StaffForView = Prisma.StaffProfileGetPayload<{ include: { user: true; profileDocuments: true } }>;
 
 function fmtDate(d: Date | null | undefined, dateOnly = false): string {
   if (!d) return "";
@@ -19,18 +19,13 @@ function addressLine(...parts: (string | null)[]): string {
 
 /**
  * The staff profile, laid out like the Vidya Yati staff profile page.
- * PAN, ID, bank, salary, the private section 8 fields and the documents
+ * PAN, ID, bank, salary and the documents
  * are shown only to the School Admin and the staff member themself
  * (Nayan, 2026-12-21); other staff with Employees access see the rest.
  */
 export default function StaffProfileView({ p, canSeePrivate, isAdmin }: { p: StaffForView; canSeePrivate: boolean; isAdmin: boolean }) {
   const hidden = <span style={{ color: "var(--faint)", fontWeight: 500 }}>Only the School Admin can see this</span>;
   const idNumber = p.idProofNumber ? (p.idProofType === "Aadhaar card" ? maskAadhaar(p.idProofNumber) : p.idProofNumber) : "";
-  const otherValue = (key: string): string => {
-    if (key === "reportingManagerId") return p.reportingManager?.user.name ?? "";
-    const v = (p as unknown as Record<string, unknown>)[key];
-    return v == null ? "" : String(v);
-  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -64,6 +59,7 @@ export default function StaffProfileView({ p, canSeePrivate, isAdmin }: { p: Sta
           <KV label="Department" value={p.department} />
           <KV label="Employment type" value={p.employmentType} />
           <KV label="Staff type" value={STAFF_TYPES.find((t) => t.value === p.staffCategory)?.label} />
+          <KV label="Shift start" value={p.shiftStart} mono />
         </Card>
 
         <Card title="Payroll" sensitive>
@@ -90,12 +86,6 @@ export default function StaffProfileView({ p, canSeePrivate, isAdmin }: { p: Sta
           <KV label="Mobile" value={p.emergencyContactPhone} mono />
         </Card>
       </div>
-
-      <Card title="Other details">
-        {OTHER_FIELDS.filter((f) => canSeePrivate || !f.private).map((f) => (
-          <KV key={f.key} label={f.label} value={otherValue(f.key)} mono={f.key === "shiftStart" || f.key === "pfNumber" || f.key === "esiNumber"} />
-        ))}
-      </Card>
 
       <section id="documents" className={s.card}>
         <h2 className={s.lb} style={{ fontSize: 11, fontWeight: 700, margin: 0 }}>

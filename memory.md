@@ -869,4 +869,12 @@ Nayan's decisions are in `docs/PROJECT-RULES.md` section 6. How it works:
 - Instalments from any other old plan head are left exactly as they are.
 - Migration `20261222120000_fee_dues_payments_discounts` adds columns;
   `20261222130000_no_automatic_late_fines` drops the four late fine
-  columns it added, which were never used.
+  columns it added, which were never used. This is an exception to the
+  additive-only rule: no released code or live data ever had those
+  columns, and production gets both migrations together.
+
+## 2026-12-22 — School staff form: old school-only fields removed
+- Nayan: "remove the old school fields if are not used". Section 8 "Other details" is gone from the Add staff / Edit / My profile form and the staff profile view.
+- Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.
+- Removed from the form: blood group, marital status, nationality, alternate mobile, reporting manager, work location, driving licence, qualifications, specialization, teaching certification, years of experience, previous employer/designation, pay grade, bank name, PF, ESI. None was read anywhere else in the app.
+- Database columns were NOT dropped (additive-only rule); old saved values stay untouched and are no longer shown or edited.
