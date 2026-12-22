@@ -55,7 +55,11 @@ improve how it's built without damaging it.
 
 - **Staff see only the classes allocated to them.** Only the School
   Admin sees the whole school.
-- **Only School Admins see fees and cash flow.**
+- **Only a Super Admin manages staff access** (2026-12-22). They define
+  access presets and grant one or more to each school's staff, with the
+  classes each person may open. School Admins and platform staff can't.
+- **Only School Admins see fees and cash flow**, plus staff who were given
+  Fees or Accounts access.
 - Every new or reset account gets its **own random one-time starting
   password**, shown to the admin once; the user must change it at first
   sign-in. No shared default password.

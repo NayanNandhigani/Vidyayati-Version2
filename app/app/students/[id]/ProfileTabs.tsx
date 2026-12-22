@@ -66,6 +66,7 @@ type Props = {
   siblings: { id: string; name: string; className: string; admissionNo: string }[];
   documents: PersonDocumentRow[];
   admission: AdmissionDetail | null;
+  showFees: boolean;
   actualFee: number | null;
   chargedFee: number | null;
   isAdmin: boolean;
@@ -129,13 +130,14 @@ export default function ProfileTabs({
   siblings,
   documents,
   admission,
+  showFees,
   actualFee,
   chargedFee,
   isAdmin,
 }: Props) {
   const showRecords = features.medicalInfo || features.priorSchool || features.siblings;
   const TABS = [
-    ...BASE_TABS,
+    ...BASE_TABS.filter((t) => t.key !== "Fees" || showFees),
     ...(showRecords ? [{ key: "Records" as const, label: "Records", icon: IconFileText }] : []),
     ...(features.documents ? [{ key: "Documents" as const, label: "Documents", icon: IconPaperclip }] : []),
     ...(admission ? [{ key: "Admission" as const, label: "Admission Details", icon: IconClipboard }] : []),

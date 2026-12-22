@@ -879,6 +879,32 @@ Nayan's decisions are in `docs/PROJECT-RULES.md` section 6. How it works:
   additive-only rule: no released code or live data ever had those
   columns, and production gets both migrations together.
 
+## 2026-12-22 — Staff access moves to the Super Admin (access presets)
+
+Nayan's rule: **only a Super Admin manages what school staff can open.**
+The School Admin's "Access & Permissions" tab is removed.
+
+- **Super Admin → Access presets**: named presets (None / View / Edit per
+  module), one list for all schools. A preset someone holds can't be deleted.
+- **Schools → a school → Access management → Staff access**: tick one or
+  more presets per employee and pick the classes. Platform staff can't see
+  or save either screen.
+- Students, Attendance, Exams, Homework and Timetable are always limited to
+  the picked classes. Where presets overlap the higher level wins.
+- `lib/access-presets.ts` works access out from the grants on every request,
+  so editing a preset applies at once to everyone who holds it.
+- `staff_permissions` is kept but **no longer read**: staff have no access
+  until a Super Admin grants a preset.
+- Making someone a class teacher or co-teacher no longer gives them
+  attendance access by itself.
+- Student, exam and homework pages now open for staff with class-only
+  access (they used to demand school-wide access). Exams ignores a
+  `?classId=` the person can't view. A student's fees show only to School
+  Admins and staff with Fees access.
+- Classes belong to an academic year, so class access is granted again when
+  the new year's classes are created.
+- Migration `20261222120000_access_presets` is additive (three new tables).
+
 ## 2026-12-22 — School staff form: old school-only fields removed
 - Nayan: "remove the old school fields if are not used". Section 8 "Other details" is gone from the Add staff / Edit / My profile form and the staff profile view.
 - Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.

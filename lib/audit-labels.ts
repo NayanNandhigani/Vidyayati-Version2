@@ -81,6 +81,9 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
           for (const p of await sdb.staffPermission.findMany({ ...where, include: { staff: { include: { user: true } }, class: true } }))
             set(type, p.id, `Permission: ${p.staff.user.name} · ${p.moduleName}${p.class ? ` · ${className(p.class)}` : ""}`, `/app/employees/${p.staffId}`);
           break;
+        case "StaffAccessGrant":
+          for (const g of await sdb.staffAccessGrant.findMany({ ...where, include: { staff: { include: { user: true } }, preset: true } })) set(type, g.id, `Access: ${g.staff.user.name} · ${g.preset.name}`, `/app/employees/${g.staffId}`);
+          break;
         case "Attendance":
           for (const a of await sdb.attendance.findMany({ ...where, include: { student: { include: { class: true } } } }))
             set(type, a.id, `Attendance: ${studentName(a.student)} (${className(a.student.class)}) · ${formatDateIST(a.date)}`, `/app/attendance?classId=${a.student.classId}&date=${a.date.toISOString().slice(0, 10)}`);

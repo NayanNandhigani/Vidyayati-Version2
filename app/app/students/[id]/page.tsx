@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
-import { requireModuleAccess, getPermittedClassIds } from "@/lib/permissions";
+import { requireAnyClassAccess, getStaffPermissionRows } from "@/lib/permissions";
 import { studentName } from "@/lib/format";
 import { feeStatusFor, FEE_STATUS_STYLE, gradeFor, gradeForScale } from "@/lib/academic";
 import { resultLabel } from "@/lib/exam-rules";
@@ -22,10 +22,9 @@ import { buildDues, round2, totalDues } from "@/lib/fee-dues";
 import { passwordStatus } from "@/lib/initial-password-value";
 
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireModuleAccess("Students", "VIEW");
   const { id } = await params;
   const sdb = await getScopedDb();
-  const permittedClassIds = await getPermittedClassIds("Students");
+  const permittedClassIds = await requireAnyClassAccess("Students");
 
   // findFirst (not findUnique) so a staffer restricted to specific classes
   // can't view a student outside them just by putting the id in the URL.
@@ -53,6 +52,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
   const profile = studentToProfile(student);
 
   const session = await auth();
+  // Fees are for School Admins and staff who were given Fees access; for anyone else no fee data is sent to the page.
+  const canSeeFees = session!.user.role === "SCHOOL_ADMIN" || (await getStaffPermissionRows(session!.user.id)).some((p) => p.moduleName === "Fees");
   const schoolFeatures = await getSchoolFeatures(session!.user.schoolId!);
   const siblings = schoolFeatures["students.siblings"] ? await getSiblings(student.id) : [];
 
@@ -176,7 +177,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 16 }}>
           <QuickStat label="Attendance" value={attendancePct === null ? "—" : formatAttendancePercent(attendancePct)} color="var(--teal)" />
           <QuickStat label="Latest exam" value={latestExamGrade ?? "—"} sub={latestExamPct !== null ? `${latestExamPct}%` : undefined} />
-          <QuickStat label="Fee status" value={feeStyle.label} color={feeStyle.fg} />
+          {canSeeFees && <QuickStat label="Fee status" value={feeStyle.label} color={feeStyle.fg} />}
         </div>
         <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14, fontSize: 12.5 }}>
           <BasicRow label="Date of birth" value={student.dob ? formatDateIST(student.dob) : "—"} />
@@ -225,7 +226,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         examResults={examResults}
         latestExamGrade={latestExamGrade}
         latestExamPct={latestExamPct}
-        dues={dues}
+        dues={canSeeFees ? dues : []}
+        showFees={canSeeFees}
         features={{
           medicalInfo: schoolFeatures["students.medicalInfo"],
           priorSchool: schoolFeatures["students.priorSchool"],
@@ -282,8 +284,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
               }
             : null
         }
-        actualFee={classActualFee}
-        chargedFee={student.chargedFee != null ? Number(student.chargedFee) : null}
+        actualFee={canSeeFees ? classActualFee : null}
+        chargedFee={canSeeFees && student.chargedFee != null ? Number(student.chargedFee) : null}
         isAdmin={session!.user.role === "SCHOOL_ADMIN"}
       />
     </div>

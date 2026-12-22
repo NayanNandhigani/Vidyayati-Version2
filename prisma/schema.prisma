@@ -185,6 +185,7 @@ model School {
   accountsTransactions        AccountsTransaction[]
   admissionEnquiries          AdmissionEnquiry[]
   staffPermissions            StaffPermission[]
+  staffAccessGrants           StaffAccessGrant[]
   websiteSettings             WebsiteSettings?
   websiteElements             WebsiteElement[]
   idCardTemplates             IdCardTemplate[]
@@ -863,6 +864,7 @@ model StaffProfile {
   profileReviewNote  String?   @map("profile_review_note") @db.Text
 
   permissions            StaffPermission[]
+  accessGrants           StaffAccessGrant[]
   classesAsTeacher       Class[]                @relation("ClassTeacher")
   timetableSlots         TimetableSlot[]
   payrollRuns            PayrollRun[]
@@ -926,8 +928,7 @@ model StaffPermission {
   // class they're restricted to. Postgres doesn't treat multiple NULLs as
   // duplicates under a unique constraint, so "at most one school-wide row"
   // is enforced by always writing through upsert() on the compound key
-  // below, never a blind create — see cyclePermission in
-  // app/app/employees/actions.ts.
+  // below, never a blind create.
   classId     String?      @map("class_id")
   class       Class?       @relation(fields: [classId], references: [id], onDelete: Cascade)
   accessLevel AccessLevel  @default(NONE) @map("access_level")
@@ -935,6 +936,50 @@ model StaffPermission {
   @@unique([staffId, moduleName, classId])
   @@index([schoolId])
   @@map("staff_permissions")
+}
+
+// Staff access (Nayan, 2026-12-22). The Super Admin names a preset once
+// ("Class Teacher"), shared by all schools, and grants one or more to each
+// school's staff. Staff access is worked out from these grants only (see
+// lib/access-presets.ts); StaffPermission above is kept for its history but
+// is no longer read or written.
+model AccessPreset {
+  id        String               @id @default(cuid())
+  name      String               @unique
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  modules   AccessPresetModule[]
+  grants    StaffAccessGrant[]
+
+  @@map("access_presets")
+}
+
+model AccessPresetModule {
+  id          String       @id @default(cuid())
+  presetId    String       @map("preset_id")
+  preset      AccessPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
+  moduleName  String       @map("module_name") // one of SCHOOL_MODULES
+  accessLevel AccessLevel  @map("access_level")
+
+  @@unique([presetId, moduleName])
+  @@map("access_preset_modules")
+}
+
+model StaffAccessGrant {
+  id        String       @id @default(cuid())
+  schoolId  String       @map("school_id")
+  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId   String       @map("staff_id")
+  staff     StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  presetId  String       @map("preset_id")
+  preset    AccessPreset @relation(fields: [presetId], references: [id], onDelete: Restrict)
+  classIds  String[]     @default([]) @map("class_ids") // for the class-scoped modules in the preset
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@unique([staffId, presetId])
+  @@index([schoolId])
+  @@index([presetId])
+  @@map("staff_access_grants")
 }
 
 // Vidya Yati's own team, as opposed to StaffProfile (a school's staff).
