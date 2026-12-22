@@ -12,7 +12,7 @@ import { addStaffDocument } from "./depth-actions";
 import { addSalaryComponent, removeSalaryComponent, runStructuredPayroll } from "./payroll-depth-actions";
 import { createLeaveType, deleteLeaveType, applyForStaffLeave, actOnStaffLeave } from "./hr-depth-actions";
 import PersonDocumentsPanel, { type PersonDocumentRow } from "@/components/PersonDocumentsPanel";
-import { attendancePercent } from "@/lib/attendance";
+import { attendancePercent, formatAttendancePercent } from "@/lib/attendance";
 import { MODULE_FLAGS } from "@/lib/module-flags";
 
 const MODULES = ["Students", "Employees", "Attendance", "Exams", "Homework", "Timetable", ...(MODULE_FLAGS.teaching ? ["Teaching"] : []), "Fees", "Accounts", "Admissions", "Transport", "Library", "Events", "Certificates", "Communication", "Reports"];
@@ -51,7 +51,7 @@ type Props = {
   isAdmin: boolean;
   attendanceTotals: { PRESENT: number; ABSENT: number; HALF_DAY: number };
   halfDayWeight: number;
-  recentAttendance: { date: string; status: "PRESENT" | "ABSENT" | "HALF_DAY"; checkInTime: string | null }[];
+  recentAttendance: { date: string; status: "PRESENT" | "ABSENT" | "HALF_DAY"; checkInTime: string | null; closedName: string | null }[]; // closedName = holiday or weekly off, not counted
   payrollRuns: { month: string; amount: number; status: "PENDING" | "PAID"; paidOn: string | null; adjustments: { id: string; kind: "ADDITION" | "DEDUCTION"; amount: number; reason: string; createdAt: string }[]; grossAmount: number | null; pfAmount: number | null; esiAmount: number | null; tdsAmount: number | null; ptAmount: number | null; lopAmount: number | null }[];
   permissions: PermRow[];
   classes: ClassOption[];
@@ -250,14 +250,14 @@ export default function StaffDetailTabs({
               <StatTile label="Present Days" value={attendanceTotals.PRESENT} color="var(--good)" />
               <StatTile label="Absent" value={attendanceTotals.ABSENT} color="var(--critical)" />
               <StatTile label="Half day" value={attendanceTotals.HALF_DAY} color="var(--warn)" />
-              <StatTile label="Attendance" value={attendancePct === null ? "—" : `${attendancePct}%`} />
+              <StatTile label="Attendance" value={attendancePct === null ? "—" : formatAttendancePercent(attendancePct)} />
             </div>
             <SectionTitle>Last recorded days</SectionTitle>
             {recentAttendance.length === 0 ? (
               <div style={{ color: "var(--muted)", fontSize: 13 }}>No attendance recorded yet.</div>
             ) : (
               recentAttendance.map((a, i) => {
-                const style = a.status === "PRESENT" ? { bg: "var(--good-tint)", fg: "var(--good)", label: "Present" } : a.status === "ABSENT" ? { bg: "var(--critical-tint)", fg: "var(--critical)", label: "Absent" } : { bg: "var(--warn-tint)", fg: "var(--warn)", label: "Half day" };
+                const style = a.closedName ? { bg: "var(--line)", fg: "var(--faint)", label: `${a.closedName}, not counted` } : a.status === "PRESENT" ? { bg: "var(--good-tint)", fg: "var(--good)", label: "Present" } : a.status === "ABSENT" ? { bg: "var(--critical-tint)", fg: "var(--critical)", label: "Absent" } : { bg: "var(--warn-tint)", fg: "var(--warn)", label: "Half day" };
                 const d = new Date(a.date);
                 const isLate = staff.shiftStart && a.checkInTime && a.checkInTime > staff.shiftStart;
                 return (

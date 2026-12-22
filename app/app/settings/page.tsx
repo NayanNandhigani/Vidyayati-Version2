@@ -9,6 +9,10 @@ import { matchIndianState } from "@/lib/school-fields";
 import SchoolLogoPanel from "./SchoolLogoPanel";
 import { logoUrl, schoolInitials } from "@/lib/school-branding";
 import AcademicYearsPanel from "./AcademicYearsPanel";
+import AcademicCalendarPanel from "./AcademicCalendarPanel";
+import { sortClasses, toYearOptions } from "../attendance/holiday-options";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { todayIST } from "@/lib/ist";
 import IdCardPanel from "./IdCardPanel";
 import GradingPanel from "./GradingPanel";
 import CertificateBuilderPanel from "./CertificateBuilderPanel";
@@ -17,6 +21,7 @@ import CompliancePanel from "./CompliancePanel";
 const BASE_PANELS = [
   { key: "general", label: "General" },
   { key: "years", label: "Academic Years" },
+  { key: "calendar", label: "Academic Calendar" },
   { key: "website", label: "Website Builder" },
   { key: "idcards", label: "ID Card Templates" },
   { key: "grading", label: "Grading" },
@@ -82,6 +87,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {panel === "years" && (
           <div className="card" style={{ flex: 1, padding: 26, overflowY: "auto" }}>
             <YearsPanelData sdb={sdb} />
+          </div>
+        )}
+
+        {panel === "calendar" && (
+          <div className="card" style={{ flex: 1, minWidth: 0, padding: 26, overflowY: "auto" }}>
+            <CalendarPanelData sdb={sdb} schoolId={school.id} />
           </div>
         )}
 
@@ -171,6 +182,15 @@ async function CertificatesPanelData({ sdb }: { sdb: Awaited<ReturnType<typeof g
 async function YearsPanelData({ sdb }: { sdb: Awaited<ReturnType<typeof getScopedDb>> }) {
   const years = await sdb.academicYear.findMany({ orderBy: { startDate: "asc" } });
   return <AcademicYearsPanel years={years.map((y) => ({ id: y.id, label: y.label, startDate: y.startDate.toISOString(), endDate: y.endDate.toISOString(), isCurrent: y.isCurrent }))} />;
+}
+
+async function CalendarPanelData({ sdb, schoolId }: { sdb: Awaited<ReturnType<typeof getScopedDb>>; schoolId: string }) {
+  const [calendar, classes, years] = await Promise.all([
+    loadSchoolCalendar(sdb, schoolId),
+    sdb.class.findMany({ select: { id: true, grade: true, section: true, yearId: true } }),
+    sdb.academicYear.findMany({ orderBy: { startDate: "asc" } }),
+  ]);
+  return <AcademicCalendarPanel calendar={calendar} classes={sortClasses(classes)} years={toYearOptions(years)} today={todayIST()} />;
 }
 
 async function IdCardPanelData({ sdb }: { sdb: Awaited<ReturnType<typeof getScopedDb>> }) {

@@ -6,6 +6,9 @@ import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { requireFeature, hasFeature } from "@/lib/feature-flags";
 import type { Prisma } from "@prisma/client";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { dayStatus } from "@/lib/holidays";
+import { dateOnlyString } from "@/lib/ist";
 
 async function schoolId() {
   const session = await auth();
@@ -84,19 +87,26 @@ export async function getAttendanceFlags(classId?: string) {
   if (!enabled) return { defaulters: [], consecutiveAbsentees: [] };
 
   const sdb = await getScopedDb();
-  const school = await sdb.school.findUniqueOrThrow({ where: { id: sid } });
-  const students = await sdb.student.findMany({
-    where: { status: "ACTIVE", ...(classId ? { classId } : {}) },
-    include: { attendance: { orderBy: { date: "desc" } }, class: true },
-  });
+  const [school, calendar, students] = await Promise.all([
+    sdb.school.findUniqueOrThrow({ where: { id: sid } }),
+    loadSchoolCalendar(sdb, sid),
+    sdb.student.findMany({
+      where: { status: "ACTIVE", ...(classId ? { classId } : {}) },
+      include: { attendance: { orderBy: { date: "desc" } }, class: true },
+    }),
+  ]);
 
   const defaulters: { id: string; name: string; className: string; pct: number }[] = [];
   const consecutiveAbsentees: { id: string; name: string; className: string; streak: number }[] = [];
 
   for (const s of students) {
-    const total = s.attendance.length;
-    const present = s.attendance.filter((a) => a.status === "PRESENT").length;
-    const pct = total ? Math.round((present / total) * 100) : 100;
+    // Working days only: a mark on a holiday neither counts nor breaks a run of absences.
+    const days = s.attendance
+      .map((a) => ({ date: dateOnlyString(a.date), status: a.status, audience: { group: "students" as const, classId: a.classId ?? s.classId } }))
+      .filter((a) => !dayStatus(calendar, a.date, a.audience).closed);
+    const total = days.length;
+    const present = days.filter((a) => a.status === "PRESENT").length;
+    const pct = total ? Math.round((present / total) * 10000) / 100 : 100;
 
     if (school.attendanceDefaulterThresholdPct != null && total > 0 && pct < school.attendanceDefaulterThresholdPct) {
       defaulters.push({ id: s.id, name: `${s.firstName} ${s.surname}`, className: `${s.class.grade}-${s.class.section}`, pct });
@@ -104,7 +114,7 @@ export async function getAttendanceFlags(classId?: string) {
 
     if (school.consecutiveAbsenceAlertDays != null) {
       let streak = 0;
-      for (const a of s.attendance) {
+      for (const a of days) {
         if (a.status === "ABSENT") streak++;
         else break;
       }

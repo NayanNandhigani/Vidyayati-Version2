@@ -782,3 +782,30 @@ first shows its details in a read-only confirm popup. Approving an
 admission now copies everything on the application onto the new Student.
 Migration `20261221100000_student_admission_sections` only adds nullable
 columns to `students` and `admission_enquiries`.
+
+## 2026-12-22 — Holidays and weekly offs linked to attendance
+
+Nayan's spec, built after approving a mockup. The School Admin manages
+holidays in **Attendance → Holidays** (list, monthly calendar, Add Holiday
+popup) and weekly offs in **Settings → Academic Calendar**.
+
+- One `holidays` row per holiday, separate from attendance. No per-student
+  rows are ever written. `lib/holidays.ts` decides if a date is closed and
+  for whom; the save actions, percentages, reports, dashboards and
+  profiles all use it.
+- On a closed date the page shows the holiday, Mark All Present and Save
+  Attendance are disabled, and the server refuses the save too. A
+  students-only or one-class holiday closes only those people.
+- Attendance % = present ÷ working days marked × 100, two decimals
+  (21 of 23 = 91.30%). Holidays and weekly offs are left out.
+- Half days and school events are working days; attendance stays open.
+- A Special Working Day overrides a weekly off or holiday for its dates.
+  "Reopen attendance for this date" adds one.
+- Announced late, or weekly offs changed: the admin first reviews the
+  attendance already saved. Records are kept but not counted.
+- Holidays are cancelled and can be restored, never deleted.
+- A school that has not saved its weekly holidays has every Sunday off.
+- Campus: "All campuses" only until campuses exist (`campus_id` is ready).
+- Reports → Attendance Summary is now a monthly class register (HL
+  holiday, WO weekly off); the old list is under "Daily log".
+- Migration `20261222000000_holidays` is additive only.

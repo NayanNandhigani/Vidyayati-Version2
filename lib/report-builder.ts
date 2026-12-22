@@ -4,6 +4,9 @@
 // you want to see, export it). Lives alongside the fixed reports in
 // lib/reports.ts, which stay completely untouched — this is a new,
 // separate capability, not a rewrite.
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { dayLabel } from "@/lib/holidays";
+import { dateOnlyString } from "@/lib/ist";
 import type { ScopedDb } from "@/lib/tenant-db";
 import { formatINR, formatDate, studentName } from "@/lib/format";
 
@@ -41,6 +44,7 @@ export const ENTITY_COLUMNS: Record<BuilderEntity, ColumnDef[]> = {
     { key: "class", label: "Class" },
     { key: "date", label: "Date" },
     { key: "status", label: "Status" },
+    { key: "day", label: "Day" }, // working day, holiday or weekly off
   ],
   feePayments: [
     { key: "student", label: "Student" },
@@ -118,7 +122,8 @@ async function runStaff(sdb: ScopedDb, columns: string[], filters: BuilderFilter
   return { columns, rows: rows.map((r) => columns.map((c) => cell[c](r))) };
 }
 
-async function runAttendance(sdb: ScopedDb, columns: string[], filters: BuilderFilters): Promise<ReportData> {
+async function runAttendance(sdb: ScopedDb, columns: string[], filters: BuilderFilters, schoolId: string): Promise<ReportData> {
+  const calendar = await loadSchoolCalendar(sdb, schoolId);
   const rows = await sdb.attendance.findMany({
     where: { ...(filters.classId ? { classId: filters.classId } : {}), ...(filters.status ? { status: filters.status as never } : {}), ...(dateRangeWhere(filters) ? { date: dateRangeWhere(filters) } : {}) },
     include: { student: { include: { class: true } } },
@@ -130,6 +135,7 @@ async function runAttendance(sdb: ScopedDb, columns: string[], filters: BuilderF
     class: (r) => `${r.student.class.grade}-${r.student.class.section}`,
     date: (r) => formatDate(r.date),
     status: (r) => r.status,
+    day: (r) => dayLabel(calendar, dateOnlyString(r.date), { group: "students", classId: r.classId ?? r.student.classId }),
   };
   return { columns, rows: rows.map((r) => columns.map((c) => cell[c](r))) };
 }
@@ -170,7 +176,7 @@ async function runExamMarks(sdb: ScopedDb, columns: string[], filters: BuilderFi
   return { columns, rows: rows.map((r) => columns.map((c) => cell[c](r))) };
 }
 
-const RUNNERS: Record<BuilderEntity, (sdb: ScopedDb, columns: string[], filters: BuilderFilters) => Promise<ReportData>> = {
+const RUNNERS: Record<BuilderEntity, (sdb: ScopedDb, columns: string[], filters: BuilderFilters, schoolId: string) => Promise<ReportData>> = {
   students: runStudents,
   staff: runStaff,
   attendance: runAttendance,
@@ -178,11 +184,11 @@ const RUNNERS: Record<BuilderEntity, (sdb: ScopedDb, columns: string[], filters:
   examMarks: runExamMarks,
 };
 
-export async function runCustomReport(entity: BuilderEntity, columnKeys: string[], filters: BuilderFilters, sdb: ScopedDb): Promise<ReportData> {
+export async function runCustomReport(entity: BuilderEntity, columnKeys: string[], filters: BuilderFilters, sdb: ScopedDb, schoolId: string): Promise<ReportData> {
   const valid = new Set(ENTITY_COLUMNS[entity].map((c) => c.key));
   const columns = columnKeys.filter((c) => valid.has(c));
   if (columns.length === 0) return { columns: [], rows: [] };
-  const data = await RUNNERS[entity](sdb, columns, filters);
+  const data = await RUNNERS[entity](sdb, columns, filters, schoolId);
   const labelByKey = new Map(ENTITY_COLUMNS[entity].map((c) => [c.key, c.label]));
   return { columns: data.columns.map((c) => labelByKey.get(c) ?? c), rows: data.rows };
 }

@@ -1,5 +1,8 @@
 import type { ScopedDb } from "@/lib/tenant-db";
 import { formatINR, formatDate, studentName } from "@/lib/format";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { dayLabel } from "@/lib/holidays";
+import { dateOnlyString } from "@/lib/ist";
 
 export const REPORT_KEYS = ["attendance", "fees", "academic", "admissions", "staff", "transport"] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
@@ -21,15 +24,20 @@ function daysAgo(n: number): Date {
   return d;
 }
 
-async function getAttendanceReportData(sdb: ScopedDb): Promise<ReportData> {
-  const rows = await sdb.attendance.findMany({
-    where: { date: { gte: daysAgo(30) } },
-    include: { student: { include: { class: true } } },
-    orderBy: { date: "desc" },
-  });
+// The Day column says when a saved mark falls on a holiday or weekly off,
+// so it isn't counted (lib/holidays.ts).
+async function getAttendanceReportData(sdb: ScopedDb, schoolId: string): Promise<ReportData> {
+  const [rows, calendar] = await Promise.all([
+    sdb.attendance.findMany({
+      where: { date: { gte: daysAgo(30) } },
+      include: { student: { include: { class: true } } },
+      orderBy: { date: "desc" },
+    }),
+    loadSchoolCalendar(sdb, schoolId),
+  ]);
   return {
-    columns: ["Student", "Class", "Date", "Status"],
-    rows: rows.map((r) => [studentName(r.student), `${r.student.class.grade}-${r.student.class.section}`, formatDate(r.date), r.status]),
+    columns: ["Student", "Class", "Date", "Status", "Day"],
+    rows: rows.map((r) => [studentName(r.student), `${r.student.class.grade}-${r.student.class.section}`, formatDate(r.date), r.status, dayLabel(calendar, dateOnlyString(r.date), { group: "students", classId: r.classId ?? r.student.classId })]),
   };
 }
 
@@ -70,15 +78,18 @@ async function getAdmissionsReportData(sdb: ScopedDb): Promise<ReportData> {
   };
 }
 
-async function getStaffReportData(sdb: ScopedDb): Promise<ReportData> {
-  const rows = await sdb.staffAttendance.findMany({
-    where: { date: { gte: daysAgo(30) } },
-    include: { staff: { include: { user: true } } },
-    orderBy: { date: "desc" },
-  });
+async function getStaffReportData(sdb: ScopedDb, schoolId: string): Promise<ReportData> {
+  const [rows, calendar] = await Promise.all([
+    sdb.staffAttendance.findMany({
+      where: { date: { gte: daysAgo(30) } },
+      include: { staff: { include: { user: true } } },
+      orderBy: { date: "desc" },
+    }),
+    loadSchoolCalendar(sdb, schoolId),
+  ]);
   return {
-    columns: ["Staff", "Date", "Status"],
-    rows: rows.map((r) => [r.staff.user.name, formatDate(r.date), r.status]),
+    columns: ["Staff", "Date", "Status", "Day"],
+    rows: rows.map((r) => [r.staff.user.name, formatDate(r.date), r.status, dayLabel(calendar, dateOnlyString(r.date), { group: "staff" })]),
   };
 }
 
@@ -95,7 +106,7 @@ async function getTransportReportData(sdb: ScopedDb): Promise<ReportData> {
   };
 }
 
-const GETTERS: Record<ReportKey, (sdb: ScopedDb) => Promise<ReportData>> = {
+const GETTERS: Record<ReportKey, (sdb: ScopedDb, schoolId: string) => Promise<ReportData>> = {
   attendance: getAttendanceReportData,
   fees: getFeesReportData,
   academic: getAcademicReportData,
@@ -104,6 +115,6 @@ const GETTERS: Record<ReportKey, (sdb: ScopedDb) => Promise<ReportData>> = {
   transport: getTransportReportData,
 };
 
-export async function getReportData(key: ReportKey, sdb: ScopedDb): Promise<ReportData> {
-  return GETTERS[key](sdb);
+export async function getReportData(key: ReportKey, sdb: ScopedDb, schoolId: string): Promise<ReportData> {
+  return GETTERS[key](sdb, schoolId);
 }

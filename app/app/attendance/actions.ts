@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import type { AttendanceStatus } from "@prisma/client";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { getScopedDb } from "@/lib/tenant-db";
-import { runAction } from "@/lib/action-result";
+import { getScopedDb, type ScopedDb } from "@/lib/tenant-db";
+import { runAction, UserError } from "@/lib/action-result";
 import { formatDateIST, isFutureDateIST, parseDateOnly, todayISTDate } from "@/lib/ist";
 import { saveStaffAttendanceBatch, saveStudentAttendanceBatch } from "@/lib/attendance-save";
 import { requireModuleAccess } from "@/lib/permissions";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { dayStatus, shortDate, type Audience } from "@/lib/holidays";
 
 const STATUSES = new Set<AttendanceStatus>(["PRESENT", "ABSENT", "HALF_DAY"]);
 
@@ -18,6 +20,12 @@ function checkAttendanceDate(date: string): { date: Date } | { error: string } {
   if (!d) return { error: "Pick a valid date." };
   if (isFutureDateIST(date)) return { error: `You can't mark attendance for a future date. Today is ${formatDateIST(todayISTDate())}.` };
   return { date: d };
+}
+
+/** Refuses to save attendance on a holiday or weekly off for these people, whatever the browser showed. */
+async function requireOpenDate(sdb: ScopedDb, schoolId: string, date: string, audience: Audience) {
+  const status = dayStatus(await loadSchoolCalendar(sdb, schoolId, { from: date, to: date }), date, audience);
+  if (status.closed) throw new UserError(`Attendance is closed for ${shortDate(date)} (${status.name}). Refresh the page to see the latest calendar.`);
 }
 
 function cleanMarks(marks: Record<string, AttendanceStatus>) {
@@ -35,6 +43,7 @@ export async function saveStaffAttendance(date: string, marks: Record<string, At
 
   return runAction(async () => {
     const sdb = await getScopedDb();
+    await requireOpenDate(sdb, session!.user.schoolId!, date, { group: "staff" });
     const requested = cleanMarks(marks);
     const validStaff = await sdb.staffProfile.findMany({ where: { id: { in: requested.map((m) => m.id) } }, select: { id: true } });
     const validIds = new Set(validStaff.map((s) => s.id));
@@ -56,6 +65,7 @@ export async function saveAttendance(classId: string, date: string, marks: Recor
 
   return runAction(async () => {
     const sdb = await getScopedDb();
+    await requireOpenDate(sdb, session!.user.schoolId!, date, { group: "students", classId });
     const staffProfile = session!.user.role === "STAFF" ? await db.staffProfile.findUnique({ where: { userId: session!.user.id }, select: { id: true } }) : null;
 
     // studentId keys come from the browser — only students actually in

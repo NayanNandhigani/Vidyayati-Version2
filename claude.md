@@ -69,6 +69,11 @@ absence block anything else.
 Marked manually by a teacher inside the app (Staff role, Attendance
 module) — no biometric/RFID/external integration.
 
+Holidays and weekly offs close attendance and never count in an
+attendance percentage. Every screen, report or action that counts or saves
+attendance must go through `lib/holidays.ts` (`dayStatus`,
+`countWorkingDays`); never write holiday rows into the attendance tables.
+
 ## Tech stack (decided)
 
 - **Next.js (App Router) + TypeScript**, one codebase for the marketing
