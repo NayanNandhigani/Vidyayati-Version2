@@ -35,7 +35,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
   const { id } = await params;
   const sdb = await getScopedDb();
 
-  const selected = await sdb.staffProfile.findFirst({ where: { id }, include: { user: true, profileDocuments: true, reportingManager: { include: { user: { select: { name: true } } } } } });
+  const selected = await sdb.staffProfile.findFirst({ where: { id }, include: { user: true, profileDocuments: true } });
   if (!selected) notFound();
 
   const showDocuments = await hasFeature(session!.user.schoolId, "employees.documents");
@@ -77,8 +77,6 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
     dateJoined: selected.dateJoined?.toISOString() ?? null,
     employmentStatus: selected.employmentStatus,
     user: { name: selected.user.name, username: selected.user.username, phone: selected.user.phone },
-    qualifications: selected.qualifications,
-    specialization: selected.specialization,
     shiftStart: selected.shiftStart,
     isSelf: selected.userId === session!.user.id,
   };

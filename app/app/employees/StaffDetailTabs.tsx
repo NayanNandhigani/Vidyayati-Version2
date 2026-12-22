@@ -35,8 +35,6 @@ type Staff = {
   dateJoined: string | null;
   employmentStatus: "ACTIVE" | "ON_LEAVE";
   user: { name: string; username: string; phone: string | null };
-  qualifications: string | null;
-  specialization: string | null;
   shiftStart: string | null;
   isSelf: boolean;
 };
