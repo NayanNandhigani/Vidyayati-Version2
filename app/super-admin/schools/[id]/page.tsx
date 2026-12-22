@@ -19,6 +19,12 @@ import FeatureAccessGrid from "./FeatureAccessGrid";
 import SchoolBillingPanel, { type SchoolInvoiceRow, type SchoolPaymentRow } from "./SchoolBillingPanel";
 import AccessControlPanel from "./AccessControlPanel";
 import SchoolGroupField from "./SchoolGroupField";
+import { getSchoolToolsDb, isSuperAdmin } from "@/lib/school-tools";
+import { ensureStandardCertificateTemplates } from "@/lib/certificates-server";
+import IdCardPanel from "./IdCardPanel";
+import GradingPanel from "./GradingPanel";
+import DocumentEditorPanel from "./DocumentEditorPanel";
+import SchoolAuditLog, { type AuditFilters } from "./SchoolAuditLog";
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
   ACTIVE: { bg: "var(--good-tint)", fg: "var(--good)", label: "Active" },
@@ -34,9 +40,16 @@ const TABS = [
   { key: "access", label: "Access management" },
   { key: "billing", label: "Billing & payments" },
   { key: "usage", label: "Usage" },
-  { key: "website", label: "Website management" },
+  { key: "website", label: "Website Builder" },
+  { key: "idcards", label: "ID card templates" },
+  { key: "grading", label: "Grading" },
+  { key: "documents", label: "Document Editor" },
+  { key: "audit", label: "Audit log" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
+
+// Only a Super Admin sees and manages these, never Vidya Yati staff (Nayan, 2026-12-22; lib/school-tools.ts).
+const SUPER_ADMIN_TABS = new Set<Tab>(["website", "idcards", "grading", "documents", "audit"]);
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -49,11 +62,12 @@ function loadSchool(id: string) {
   });
 }
 
-export default async function SchoolProfilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function SchoolProfilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string } & AuditFilters> }) {
   const access = await requirePlatformModuleAccess("Schools", "VIEW");
   const canManage = access === "EDIT";
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "profile";
+  const [{ id }, sp, superAdmin] = await Promise.all([params, searchParams, isSuperAdmin()]);
+  const tabs = TABS.filter((t) => superAdmin || !SUPER_ADMIN_TABS.has(t.key));
+  const tab: Tab = tabs.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "profile";
 
   const school = await loadSchool(id);
   if (!school) notFound();
@@ -91,7 +105,7 @@ export default async function SchoolProfilePage({ params, searchParams }: { para
       </div>
 
       <nav className="school-tabs" aria-label="School sections">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Link key={t.key} href={`/super-admin/schools/${school.id}?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={tab === t.key ? "is-active" : undefined}>
             {t.label}
           </Link>
@@ -103,6 +117,10 @@ export default async function SchoolProfilePage({ params, searchParams }: { para
       {tab === "billing" && <BillingTab school={school} />}
       {tab === "usage" && <UsageTab schoolId={school.id} />}
       {tab === "website" && <WebsiteTab school={school} />}
+      {tab === "idcards" && <IdCardsTab schoolId={school.id} />}
+      {tab === "grading" && <GradingTab schoolId={school.id} failLabel={school.examFailLabel ?? ""} />}
+      {tab === "documents" && <DocumentsTab schoolId={school.id} />}
+      {tab === "audit" && <SchoolAuditLog schoolId={school.id} params={sp} />}
     </div>
   );
 }
@@ -337,19 +355,68 @@ async function UsageTab({ schoolId }: { schoolId: string }) {
   );
 }
 
-function WebsiteTab({ school }: { school: SchoolWithAdmin }) {
+async function WebsiteTab({ school }: { school: SchoolWithAdmin }) {
+  const sdb = await getSchoolToolsDb(school.id);
+  const settings = await sdb.websiteSettings.findUnique({ where: { schoolId: school.id }, select: { publishedAt: true } });
   return (
-    <div className="card" style={{ padding: 28, display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-      <SectionTitle>Website management</SectionTitle>
-      <span className="pill" style={{ background: "var(--info-tint)", color: "var(--info)" }}>
-        Coming soon
-      </span>
+    <div className="card" style={{ padding: 26, display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+      <SectionTitle>Website Builder</SectionTitle>
       <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 560, lineHeight: 1.5 }}>
-        Managing {school.name}&apos;s public website from here — domain, publishing and page content — is planned for a later release. For now the school edits its own site from its portal (Settings → Website Builder).
+        Edit {school.name}&apos;s public website on the page itself: drag, resize and change text, images and buttons where they appear. Visitors see your changes only after you press Publish.
       </div>
       <div style={{ fontSize: 12.5 }}>
-        Current site address: <span className="mono">/site/{school.code}</span>
+        Site address: <span className="mono">/site/{school.code}</span> ·{" "}
+        {settings?.publishedAt ? `Published ${formatIST(settings.publishedAt, { day: "2-digit", month: "short", year: "numeric" })}` : "Not published yet"}
       </div>
+      <Link href={`/site/${school.code}`} target="_blank" style={{ marginTop: 6, background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "9px 18px", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
+        Edit website ↗
+      </Link>
+    </div>
+  );
+}
+
+async function IdCardsTab({ schoolId }: { schoolId: string }) {
+  const sdb = await getSchoolToolsDb(schoolId);
+  const templates = await sdb.idCardTemplate.findMany({ orderBy: { createdAt: "asc" } });
+  return (
+    <div className="card" style={{ padding: 26 }}>
+      <IdCardPanel
+        schoolId={schoolId}
+        templates={templates.map((t) => ({ id: t.id, name: t.name, audience: t.audience, orientation: t.orientation, isActive: t.isActive, backgroundColor: t.backgroundColor }))}
+      />
+    </div>
+  );
+}
+
+async function GradingTab({ schoolId, failLabel }: { schoolId: string; failLabel: string }) {
+  const sdb = await getSchoolToolsDb(schoolId);
+  const scales = await sdb.gradeScale.findMany({ orderBy: { name: "asc" }, include: { bands: true } });
+  return (
+    <div className="card" style={{ padding: 26 }}>
+      <GradingPanel
+        schoolId={schoolId}
+        failLabel={failLabel}
+        scales={scales.map((s) => ({
+          id: s.id,
+          name: s.name,
+          isActive: s.isActive,
+          bands: s.bands.map((b) => ({ id: b.id, label: b.label, minPercent: Number(b.minPercent), maxPercent: Number(b.maxPercent), remark: b.remark })),
+        }))}
+      />
+    </div>
+  );
+}
+
+async function DocumentsTab({ schoolId }: { schoolId: string }) {
+  const sdb = await getSchoolToolsDb(schoolId);
+  await ensureStandardCertificateTemplates(sdb);
+  const templates = await sdb.certificateTemplate.findMany({ include: { _count: { select: { issued: true } } }, orderBy: { label: "asc" } });
+  return (
+    <div className="card" style={{ padding: 26 }}>
+      <DocumentEditorPanel
+        schoolId={schoolId}
+        templates={templates.map((t) => ({ id: t.id, type: t.type, label: t.label, title: t.title, bodyText: t.bodyText, logoPath: t.logoPath, issuedCount: t._count.issued }))}
+      />
     </div>
   );
 }

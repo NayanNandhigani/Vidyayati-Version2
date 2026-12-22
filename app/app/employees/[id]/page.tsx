@@ -25,7 +25,7 @@ const PROFILE_STATUS_TONE: Record<string, { bg: string; fg: string }> = {
 import StaffActionsPanel from "../StaffActionsPanel";
 import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
-import { setStaffPhoto } from "../../settings/id-card-actions";
+import { setStaffPhoto } from "../../settings/photo-actions";
 import { passwordStatus } from "@/lib/initial-password-value";
 
 export default async function StaffProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -131,6 +131,11 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
             {(isAdmin || staff.isSelf) && (
               <Link href={isAdmin ? `/app/employees/${selected.id}/edit` : "/app/my-profile"} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)" }}>
                 {isAdmin ? "Edit profile" : "Edit my profile"}
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href={`/app/employees/${selected.id}/id-card`} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--marigold-deep)" }}>
+                Print ID card
               </Link>
             )}
           </div>

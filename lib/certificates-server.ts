@@ -1,5 +1,7 @@
+import { Prisma, CertificateType } from "@prisma/client";
 import { auth } from "@/auth";
-import { getScopedDb } from "@/lib/tenant-db";
+import { getScopedDb, scopedCreateData, type ScopedDb } from "@/lib/tenant-db";
+import { DEFAULT_TEMPLATE_BODY } from "@/lib/certificates";
 import { requireModuleAccess } from "@/lib/permissions";
 
 /**
@@ -31,4 +33,27 @@ export async function loadCertificateForViewer(id: string) {
   }
 
   return cert;
+}
+
+const STANDARD_TYPES: Exclude<CertificateType, "CUSTOM">[] = ["BONAFIDE", "TRANSFER", "CHARACTER", "ACHIEVEMENT"];
+
+/**
+ * Every school needs the four standard certificates: adds any that are
+ * missing, with default wording. A Super Admin can then reword them or add
+ * custom ones in the school's Document Editor.
+ */
+export async function ensureStandardCertificateTemplates(sdb: ScopedDb) {
+  const existing = await sdb.certificateTemplate.findMany({ select: { type: true } });
+  const missing = STANDARD_TYPES.filter((t) => !existing.some((e) => e.type === t));
+  if (missing.length === 0) return;
+  await sdb.certificateTemplate.createMany({
+    data: missing.map((type) =>
+      scopedCreateData<Prisma.CertificateTemplateUncheckedCreateInput>({
+        type,
+        label: DEFAULT_TEMPLATE_BODY[type].label,
+        title: DEFAULT_TEMPLATE_BODY[type].title,
+        bodyText: DEFAULT_TEMPLATE_BODY[type].body,
+      })
+    ),
+  });
 }

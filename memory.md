@@ -846,3 +846,24 @@ popup) and weekly offs in **Settings → Academic Calendar**.
 - Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.
 - Removed from the form: blood group, marital status, nationality, alternate mobile, reporting manager, work location, driving licence, qualifications, specialization, teaching certification, years of experience, previous employer/designation, pay grade, bank name, PF, ESI. None was read anywhere else in the app.
 - Database columns were NOT dropped (additive-only rule); old saved values stay untouched and are no longer shown or edited.
+
+## 2026-12-22 — School tools moved to Super Admin (Nayan)
+
+Website Builder, ID card templates, Grading, Document Editor and the
+school's Audit Log left the school portal's Settings. A Super Admin manages
+them per school, as tabs on **Super Admin → Schools → [school]**.
+
+- `lib/school-tools.ts` is the one guard: Super Admin only, then a client
+  scoped to that school. School Admins and platform staff are refused on
+  the server, not just hidden from the menu.
+- `/site/[code]` opens as the editor for a Super Admin; everyone else,
+  School Admins included, sees the published site.
+- ID cards: the only Print button used to be inside the template editor.
+  Nayan chose "School prints, Super Admin designs", so School Admins get
+  **Print ID card** on student and staff profiles (`/id-card`), using the
+  template the Super Admin set active. The editor and the print page share
+  `components/IdCardFace.tsx`.
+- The four standard certificates are also created when the Document Editor
+  tab is first opened (`ensureStandardCertificateTemplates`).
+- No database changes; each school's existing templates, scales, website
+  and log are the same rows as before.

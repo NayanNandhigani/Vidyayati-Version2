@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma, WebsiteElementType } from "@prisma/client";
-import { auth } from "@/auth";
-import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
+import { db } from "@/lib/db";
+import { scopedCreateData } from "@/lib/tenant-db";
+import { getSchoolToolsDb, isSuperAdmin } from "@/lib/school-tools";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 
-async function requireAdmin() {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can edit the website.");
+// Only a Super Admin edits a school's website; the page's own address says which school.
+async function websiteDb(code: string) {
+  if (!(await isSuperAdmin())) throw new Error("Only a Super Admin can edit a school's website.");
+  const school = await db.school.findUniqueOrThrow({ where: { code }, select: { id: true } });
+  return { schoolId: school.id, sdb: await getSchoolToolsDb(school.id) };
 }
 
 const DEFAULT_CONTENT: Record<WebsiteElementType, { text?: string; width: number; height: number; fontSize?: number; shapeKind?: string }> = {
@@ -20,8 +23,7 @@ const DEFAULT_CONTENT: Record<WebsiteElementType, { text?: string; width: number
 };
 
 export async function addElement(code: string, type: WebsiteElementType, box: { x: number; y: number }) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
   const defaults = DEFAULT_CONTENT[type];
 
   await sdb.websiteElement.create({
@@ -46,22 +48,19 @@ export async function addElement(code: string, type: WebsiteElementType, box: { 
 }
 
 export async function updateElementBox(code: string, id: string, box: { x: number; y: number; width: number; height: number }) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
   await sdb.websiteElement.update({ where: { id }, data: box });
   revalidatePath(`/site/${code}`);
 }
 
 export async function updateElementText(code: string, id: string, text: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
   await sdb.websiteElement.update({ where: { id }, data: { text } });
   revalidatePath(`/site/${code}`);
 }
 
 export async function updateElementHref(code: string, id: string, href: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
   await sdb.websiteElement.update({ where: { id }, data: { href: href.trim() || null } });
   revalidatePath(`/site/${code}`);
 }
@@ -83,23 +82,20 @@ export async function updateElementStyle(
     borderRadius?: number;
   }
 ) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
   await sdb.websiteElement.update({ where: { id }, data: style });
   revalidatePath(`/site/${code}`);
 }
 
 export async function replaceElementImage(code: string, id: string, formData: FormData) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
+  const { schoolId, sdb } = await websiteDb(code);
 
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return;
 
   const existing = await sdb.websiteElement.findUnique({ where: { id } });
   const bytes = Buffer.from(await file.arrayBuffer());
-  const { storagePath } = await saveUploadedFile(`website/${session!.user.schoolId!}`, file.name, bytes);
+  const { storagePath } = await saveUploadedFile(`website/${schoolId}`, file.name, bytes);
   if (existing?.imagePath) await deleteUploadedFile(existing.imagePath);
 
   await sdb.websiteElement.update({ where: { id }, data: { imagePath: storagePath } });
@@ -107,9 +103,7 @@ export async function replaceElementImage(code: string, id: string, formData: Fo
 }
 
 export async function addCarouselImages(code: string, id: string, formData: FormData) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
+  const { schoolId, sdb } = await websiteDb(code);
 
   const existing = await sdb.websiteElement.findUnique({ where: { id } });
   if (!existing) return;
@@ -118,7 +112,7 @@ export async function addCarouselImages(code: string, id: string, formData: Form
   const newPhotos = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
   for (const photo of newPhotos) {
     const bytes = Buffer.from(await photo.arrayBuffer());
-    const { storagePath } = await saveUploadedFile(`website/${session!.user.schoolId!}`, photo.name, bytes);
+    const { storagePath } = await saveUploadedFile(`website/${schoolId}`, photo.name, bytes);
     images.push(storagePath);
   }
 
@@ -127,8 +121,7 @@ export async function addCarouselImages(code: string, id: string, formData: Form
 }
 
 export async function removeCarouselImage(code: string, id: string, imagePath: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
 
   const existing = await sdb.websiteElement.findUnique({ where: { id } });
   if (!existing) return;
@@ -139,8 +132,7 @@ export async function removeCarouselImage(code: string, id: string, imagePath: s
 }
 
 export async function deleteElement(code: string, id: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const { sdb } = await websiteDb(code);
 
   const existing = await sdb.websiteElement.findUnique({ where: { id } });
   if (existing?.imagePath) await deleteUploadedFile(existing.imagePath);
@@ -151,12 +143,10 @@ export async function deleteElement(code: string, id: string) {
 }
 
 export async function updateCanvasBackground(code: string, color: string) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
+  const { schoolId, sdb } = await websiteDb(code);
 
   await sdb.websiteSettings.upsert({
-    where: { schoolId: session!.user.schoolId! },
+    where: { schoolId: schoolId },
     update: { canvasBackground: color },
     create: scopedCreateData<Prisma.WebsiteSettingsUncheckedCreateInput>({ canvasBackground: color }),
   });
@@ -167,16 +157,13 @@ export async function updateCanvasBackground(code: string, color: string) {
 /**
  * Copies the live, currently-being-edited website_elements + canvas
  * background into WebsiteSettings.publishedSnapshot — the one thing the
- * public (non-admin) render of this route actually reads. Every other
- * action here writes the live rows so the admin sees their own edits
+ * public render of this route actually reads. Every other
+ * action here writes the live rows so the Super Admin sees their own edits
  * immediately; only this one affects what a visitor sees, and only when
  * explicitly called (the "Publish" button), not on every edit.
  */
 export async function publishWebsite(code: string) {
-  await requireAdmin();
-  const session = await auth();
-  const schoolId = session!.user.schoolId!;
-  const sdb = await getScopedDb();
+  const { schoolId, sdb } = await websiteDb(code);
 
   const [elements, settings] = await Promise.all([
     sdb.websiteElement.findMany({ where: { schoolId }, orderBy: { zIndex: "asc" } }),

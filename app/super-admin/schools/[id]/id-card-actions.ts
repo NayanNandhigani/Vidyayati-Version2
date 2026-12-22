@@ -3,17 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, IdCardAudience, IdCardOrientation, IdCardElementType } from "@prisma/client";
-import { auth } from "@/auth";
-import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
+import { scopedCreateData } from "@/lib/tenant-db";
+import { getSchoolToolsDb } from "@/lib/school-tools";
+import { savePersonPhoto } from "@/lib/person-photo";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 import { CARD_SIZE } from "@/lib/id-cards";
+import { studentCardContext, staffCardContext } from "@/lib/id-cards-server";
 
-async function requireAdmin() {
-  const session = await auth();
-  if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can edit ID card templates.");
-}
-
-const BASE = "/app/settings?panel=idcards";
+const toolsPath = (schoolId: string) => `/super-admin/schools/${schoolId}`;
+const editorPath = (schoolId: string, templateId: string) => `/super-admin/schools/${schoolId}/id-cards/${templateId}`;
 
 // A blank canvas reads like a stub — every new template starts with a
 // small, sensible starter layout the admin can then drag around, matching
@@ -30,9 +28,8 @@ function starterElements(audience: IdCardAudience): Array<Omit<Prisma.IdCardElem
   ];
 }
 
-export async function createIdCardTemplate(name: string, audience: IdCardAudience, orientation: IdCardOrientation) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function createIdCardTemplate(schoolId: string, name: string, audience: IdCardAudience, orientation: IdCardOrientation) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const template = await sdb.idCardTemplate.create({
     data: scopedCreateData<Prisma.IdCardTemplateUncheckedCreateInput>({
@@ -47,49 +44,44 @@ export async function createIdCardTemplate(name: string, audience: IdCardAudienc
     await sdb.idCardElement.create({ data: { ...el, templateId: template.id } });
   }
 
-  revalidatePath(BASE);
-  redirect(`/app/settings/id-cards/${template.id}`);
+  revalidatePath(toolsPath(schoolId));
+  redirect(editorPath(schoolId, template.id));
 }
 
-export async function deleteIdCardTemplate(id: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function deleteIdCardTemplate(schoolId: string, id: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const elements = await sdb.idCardElement.findMany({ where: { templateId: id } });
   await Promise.all(elements.map((e) => (e.imagePath ? deleteUploadedFile(e.imagePath) : Promise.resolve())));
   await sdb.idCardTemplate.delete({ where: { id } });
 
-  revalidatePath(BASE);
+  revalidatePath(toolsPath(schoolId));
 }
 
-export async function setActiveTemplate(id: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function setActiveTemplate(schoolId: string, id: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const template = await sdb.idCardTemplate.findUniqueOrThrow({ where: { id } });
   await sdb.idCardTemplate.updateMany({ where: { audience: template.audience, isActive: true }, data: { isActive: false } });
   await sdb.idCardTemplate.update({ where: { id }, data: { isActive: true } });
 
-  revalidatePath(BASE);
+  revalidatePath(toolsPath(schoolId));
 }
 
-export async function renameTemplate(id: string, name: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function renameTemplate(schoolId: string, id: string, name: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
   await sdb.idCardTemplate.update({ where: { id }, data: { name: name.trim() || "Untitled template" } });
-  revalidatePath(`/app/settings/id-cards/${id}`);
+  revalidatePath(editorPath(schoolId, id));
 }
 
-export async function updateTemplateBackground(id: string, backgroundColor: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function updateTemplateBackground(schoolId: string, id: string, backgroundColor: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
   await sdb.idCardTemplate.update({ where: { id }, data: { backgroundColor } });
-  revalidatePath(`/app/settings/id-cards/${id}`);
+  revalidatePath(editorPath(schoolId, id));
 }
 
-export async function updateTemplateOrientation(id: string, orientation: IdCardOrientation) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function updateTemplateOrientation(schoolId: string, id: string, orientation: IdCardOrientation) {
+  const sdb = await getSchoolToolsDb(schoolId);
   const { width, height } = CARD_SIZE[orientation];
   const prevOrientation = orientation === "HORIZONTAL" ? "VERTICAL" : "HORIZONTAL";
   const prevSize = CARD_SIZE[prevOrientation];
@@ -115,7 +107,7 @@ export async function updateTemplateOrientation(id: string, orientation: IdCardO
     )
   );
 
-  revalidatePath(`/app/settings/id-cards/${id}`);
+  revalidatePath(editorPath(schoolId, id));
 }
 
 const DEFAULT_CONTENT: Record<IdCardElementType, { text?: string; width: number; height: number; fontSize?: number; shapeKind?: string }> = {
@@ -126,9 +118,8 @@ const DEFAULT_CONTENT: Record<IdCardElementType, { text?: string; width: number;
   BARCODE: { text: "{{admissionNo}}", width: 60, height: 60 },
 };
 
-export async function addIdCardElement(templateId: string, type: IdCardElementType, box: { x: number; y: number }) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function addIdCardElement(schoolId: string, templateId: string, type: IdCardElementType, box: { x: number; y: number }) {
+  const sdb = await getSchoolToolsDb(schoolId);
   const defaults = DEFAULT_CONTENT[type];
 
   await sdb.idCardElement.create({
@@ -149,24 +140,23 @@ export async function addIdCardElement(templateId: string, type: IdCardElementTy
     },
   });
 
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
-export async function updateIdCardElementBox(templateId: string, id: string, box: { x: number; y: number; width: number; height: number }) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function updateIdCardElementBox(schoolId: string, templateId: string, id: string, box: { x: number; y: number; width: number; height: number }) {
+  const sdb = await getSchoolToolsDb(schoolId);
   await sdb.idCardElement.update({ where: { id }, data: box });
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
-export async function updateIdCardElementText(templateId: string, id: string, text: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function updateIdCardElementText(schoolId: string, templateId: string, id: string, text: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
   await sdb.idCardElement.update({ where: { id }, data: { text } });
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
 export async function updateIdCardElementStyle(
+  schoolId: string,
   templateId: string,
   id: string,
   style: {
@@ -183,45 +173,40 @@ export async function updateIdCardElementStyle(
     borderRadius?: number;
   }
 ) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+  const sdb = await getSchoolToolsDb(schoolId);
   await sdb.idCardElement.update({ where: { id }, data: style });
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
-export async function replaceIdCardElementImage(templateId: string, id: string, formData: FormData) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
+export async function replaceIdCardElementImage(schoolId: string, templateId: string, id: string, formData: FormData) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return;
 
   const existing = await sdb.idCardElement.findUnique({ where: { id } });
   const bytes = Buffer.from(await file.arrayBuffer());
-  const { storagePath } = await saveUploadedFile(`idcards/${session!.user.schoolId!}`, file.name, bytes);
+  const { storagePath } = await saveUploadedFile(`idcards/${schoolId}`, file.name, bytes);
   if (existing?.imagePath) await deleteUploadedFile(existing.imagePath);
 
   await sdb.idCardElement.update({ where: { id }, data: { imagePath: storagePath } });
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
-export async function deleteIdCardElement(templateId: string, id: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function deleteIdCardElement(schoolId: string, templateId: string, id: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
 
   const existing = await sdb.idCardElement.findUnique({ where: { id } });
   if (existing?.imagePath) await deleteUploadedFile(existing.imagePath);
   await sdb.idCardElement.delete({ where: { id } });
 
-  revalidatePath(`/app/settings/id-cards/${templateId}`);
+  revalidatePath(editorPath(schoolId, templateId));
 }
 
 // ---- Preview-with-a-real-person + setting their photo ----
 
-export async function listStudentsForPreview() {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function listStudentsForPreview(schoolId: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
   const students = await sdb.student.findMany({
     where: { status: "ACTIVE" },
     include: { class: true },
@@ -231,81 +216,24 @@ export async function listStudentsForPreview() {
   return students.map((s) => ({ id: s.id, label: `${s.firstName} ${s.surname} — Grade ${s.class.grade}-${s.class.section} (${s.admissionNo})` }));
 }
 
-export async function listStaffForPreview() {
-  await requireAdmin();
-  const sdb = await getScopedDb();
+export async function listStaffForPreview(schoolId: string) {
+  const sdb = await getSchoolToolsDb(schoolId);
   const staff = await sdb.staffProfile.findMany({ include: { user: true }, orderBy: { user: { name: "asc" } }, take: 500 });
   return staff.map((s) => ({ id: s.id, label: `${s.user.name}${s.designation ? " — " + s.designation : ""}` }));
 }
 
-export async function getStudentCardContext(studentId: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
-  const session = await auth();
-  const [student, school] = await Promise.all([
-    sdb.student.findUniqueOrThrow({
-      where: { id: studentId },
-      include: { class: true, parentLinks: { include: { parent: true } } },
-    }),
-    sdb.school.findUniqueOrThrow({ where: { id: session!.user.schoolId! } }),
-  ]);
-
-  const guardian =
-    student.parentLinks.find((l) => l.relation === "FATHER") ??
-    student.parentLinks.find((l) => l.relation === "MOTHER") ??
-    student.parentLinks[0];
-
-  const { studentMergeContext } = await import("@/lib/id-cards");
-  const ctx = studentMergeContext(student, school, guardian ? { name: guardian.parent.name, phone: guardian.parent.phone } : null);
-  return { ctx, photoPath: student.photoPath };
+export async function getStudentCardContext(schoolId: string, studentId: string) {
+  return studentCardContext(await getSchoolToolsDb(schoolId), schoolId, studentId);
 }
 
-export async function getStaffCardContext(staffId: string) {
-  await requireAdmin();
-  const sdb = await getScopedDb();
-  const session = await auth();
-  const [staff, school] = await Promise.all([
-    sdb.staffProfile.findUniqueOrThrow({ where: { id: staffId }, include: { user: true } }),
-    sdb.school.findUniqueOrThrow({ where: { id: session!.user.schoolId! } }),
-  ]);
-
-  const { staffMergeContext } = await import("@/lib/id-cards");
-  const ctx = staffMergeContext(staff, school);
-  return { ctx, photoPath: staff.photoPath };
+export async function getStaffCardContext(schoolId: string, staffId: string) {
+  return staffCardContext(await getSchoolToolsDb(schoolId), schoolId, staffId);
 }
 
-export async function setStudentPhoto(studentId: string, formData: FormData) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
-
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) return;
-
-  const existing = await sdb.student.findUnique({ where: { id: studentId } });
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const { storagePath } = await saveUploadedFile(`idcards/${session!.user.schoolId!}`, file.name, bytes);
-  if (existing?.photoPath) await deleteUploadedFile(existing.photoPath);
-
-  await sdb.student.update({ where: { id: studentId }, data: { photoPath: storagePath } });
-  revalidatePath("/app/students");
-  revalidatePath(`/app/students/${studentId}`);
+export async function setStudentPhoto(schoolId: string, studentId: string, formData: FormData) {
+  await savePersonPhoto(await getSchoolToolsDb(schoolId), schoolId, "STUDENT", studentId, formData);
 }
 
-export async function setStaffPhoto(staffId: string, formData: FormData) {
-  await requireAdmin();
-  const session = await auth();
-  const sdb = await getScopedDb();
-
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) return;
-
-  const existing = await sdb.staffProfile.findUnique({ where: { id: staffId } });
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const { storagePath } = await saveUploadedFile(`idcards/${session!.user.schoolId!}`, file.name, bytes);
-  if (existing?.photoPath) await deleteUploadedFile(existing.photoPath);
-
-  await sdb.staffProfile.update({ where: { id: staffId }, data: { photoPath: storagePath } });
-  revalidatePath("/app/employees");
-  revalidatePath(`/app/employees/${staffId}`);
+export async function setStaffPhoto(schoolId: string, staffId: string, formData: FormData) {
+  await savePersonPhoto(await getSchoolToolsDb(schoolId), schoolId, "STAFF", staffId, formData);
 }

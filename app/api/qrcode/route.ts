@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { auth } from "@/auth";
 
 // Renders a QR code PNG for arbitrary text — used by the ID Card canvas's
-// BARCODE element (see app/app/settings/id-cards/[templateId]/IdCardElement.tsx),
+// BARCODE element (see components/IdCardFace.tsx),
 // both while designing (sample data) and when previewing/generating for a
 // real person (their admission number, etc). Any authenticated session can
 // use it — the text itself is passed by the client at render time and

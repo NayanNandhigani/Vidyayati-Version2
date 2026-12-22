@@ -56,6 +56,13 @@ improve how it's built without damaging it.
 - **Staff see only the classes allocated to them.** Only the School
   Admin sees the whole school.
 - **Only School Admins see fees and cash flow.**
+- **Website Builder, ID card templates, Grading, Document Editor and the
+  school's Audit Log are managed only by a Super Admin**, per school, on
+  that school's page in Super Admin. Schools use the result (issue
+  certificates, get grades, print ID cards from the active template) but
+  can't change it; Vidya Yati platform staff can't either. Every page and
+  action for these goes through `getSchoolToolsDb` (`lib/school-tools.ts`).
+  (2026-12-22)
 - Every new or reset account gets its **own random one-time starting
   password**, shown to the admin once; the user must change it at first
   sign-in. No shared default password.
