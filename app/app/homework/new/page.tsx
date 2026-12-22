@@ -1,13 +1,12 @@
 import { auth } from "@/auth";
 import { getScopedDb } from "@/lib/tenant-db";
-import { requireModuleAccess, getPermittedClassIds } from "@/lib/permissions";
+import { requireAnyClassAccess } from "@/lib/permissions";
 import NewHomeworkForm from "./NewHomeworkForm";
 
 export default async function NewHomeworkPage() {
-  await requireModuleAccess("Homework", "VIEW");
   const session = await auth();
   const sdb = await getScopedDb();
-  const permittedClassIds = await getPermittedClassIds("Homework", "EDIT");
+  const permittedClassIds = await requireAnyClassAccess("Homework", "EDIT");
   const isAdmin = session!.user.role === "SCHOOL_ADMIN";
   const [classesRaw, subjects, staff] = await Promise.all([
     sdb.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] }),

@@ -1,14 +1,15 @@
 import { getScopedDb } from "@/lib/tenant-db";
-import { requireModuleAccess } from "@/lib/permissions";
+import { requireAnyClassAccess } from "@/lib/permissions";
 import NewExamForm from "./NewExamForm";
 
 export default async function NewExamPage() {
-  await requireModuleAccess("Exams", "EDIT");
+  const permittedClassIds = await requireAnyClassAccess("Exams", "EDIT");
   const sdb = await getScopedDb();
-  const [classes, subjects] = await Promise.all([
+  const [classesRaw, subjects] = await Promise.all([
     sdb.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] }),
     sdb.subject.findMany({ orderBy: { name: "asc" } }),
   ]);
+  const classes = permittedClassIds === "ALL" ? classesRaw : classesRaw.filter((c) => permittedClassIds.has(c.id));
 
   return (
     <div style={{ padding: "26px 34px" }}>

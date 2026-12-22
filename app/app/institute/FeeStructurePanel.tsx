@@ -5,8 +5,10 @@ import { friendlyError } from "@/lib/friendly-error";
 import { useState, useTransition } from "react";
 import { setClassFeeDefault, saveFeeInstalmentPlan, type FeeInstalmentPlanTerm } from "./actions";
 import { unwrap } from "@/lib/unwrap";
+import InstalmentPriceTable from "@/components/InstalmentPriceTable";
+import { splitProportionally } from "@/lib/fee-dues";
 
-type PlanRow = { head: string; term: string; amount: number; dueDate: string };
+type PlanRow = { term: string; amount: number; dueDate: string };
 export type GradeFeeRow = { grade: string; sectionCount: number; actualFee: number | null; plan: PlanRow[] };
 
 export default function FeeStructurePanel({ grades }: { grades: GradeFeeRow[] }) {
@@ -14,7 +16,7 @@ export default function FeeStructurePanel({ grades }: { grades: GradeFeeRow[] })
     <div>
       <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 2 }}>Fee Structure</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
-        Set the actual fee for each class (grade) — shared by every section in it. This is what shows on a student's profile and prepopulates admission approval; a student's charged fee (and scholarship) is set individually per student. Below that, define the instalment plan (terms, amounts and due dates) that generates each student's actual fee instalments.
+        Set each class's yearly Tuition fee, shared by every section, then its terms. A student's charged fee (and scholarship) is set on their profile. Bus fees are set in the Transport section. For any other fee, such as Exam or Hostel, use Add fee on the Fees page.
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {grades.map((g) => (
@@ -63,29 +65,16 @@ function GradeCard({ gradeRow }: { gradeRow: GradeFeeRow }) {
           {saved ? "Saved" : pending ? "Saving…" : "Save"}
         </button>
       </div>
-      <InstalmentPlanEditor grade={gradeRow.grade} initialPlan={gradeRow.plan} />
+      <InstalmentPlanEditor grade={gradeRow.grade} initialPlan={gradeRow.plan} classFee={gradeRow.actualFee} />
     </div>
   );
 }
 
-function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPlan: PlanRow[] }) {
+function InstalmentPlanEditor({ grade, initialPlan, classFee }: { grade: string; initialPlan: PlanRow[]; classFee: number | null }) {
   const [pending, startTransition] = useTransition();
-  const heads = Array.from(new Set(["Tuition", ...initialPlan.map((p) => p.head)]));
-  const [head, setHead] = useState(heads[0] ?? "Tuition");
-  const [terms, setTerms] = useState<FeeInstalmentPlanTerm[]>(() => {
-    const forHead = initialPlan.filter((p) => p.head === (heads[0] ?? "Tuition"));
-    return forHead.length > 0 ? forHead.map(({ term, amount, dueDate }) => ({ term, amount, dueDate })) : [{ term: "Term 1", amount: 0, dueDate: "" }];
-  });
+  const [terms, setTerms] = useState<FeeInstalmentPlanTerm[]>(initialPlan.length > 0 ? initialPlan : [{ term: "Term 1", amount: 0, dueDate: "" }]);
   const [result, setResult] = useState<{ instalmentsCreated: number; instalmentsUpdated: number; instalmentsRemoved: number; flagged: { studentId: string; studentName: string }[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  function switchHead(nextHead: string) {
-    setHead(nextHead);
-    const forHead = initialPlan.filter((p) => p.head === nextHead);
-    setTerms(forHead.length > 0 ? forHead.map(({ term, amount, dueDate }) => ({ term, amount, dueDate })) : [{ term: "Term 1", amount: 0, dueDate: "" }]);
-    setResult(null);
-    setError(null);
-  }
 
   function updateTerm(i: number, patch: Partial<FeeInstalmentPlanTerm>) {
     setTerms((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...patch } : t)));
@@ -104,7 +93,7 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
     setResult(null);
     startTransition(async () => {
       try {
-        const r = await saveFeeInstalmentPlan(grade, head, terms);
+        const r = await saveFeeInstalmentPlan(grade, terms);
         if ("error" in r) setError(r.error);
         else setResult(r);
       } catch (e) {
@@ -115,34 +104,11 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
 
   return (
     <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
         <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Instalment plan</div>
-        <select
-          value={head}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "__new__") {
-              const custom = prompt("New fee head name (e.g. Admission, Exam):");
-              if (custom && custom.trim()) switchHead(custom.trim());
-              return;
-            }
-            switchHead(v);
-          }}
-          style={{ fontSize: 11.5, padding: "4px 6px", borderRadius: 6, border: "1px solid var(--line)" }}
-        >
-          {["Tuition", "Transport", "Hostel", "Admission", "Exam", "Other", ...heads.filter((h) => !["Tuition", "Transport", "Hostel", "Admission", "Exam", "Other"].includes(h))].map((h) => (
-            <option key={h} value={h}>
-              {h}
-            </option>
-          ))}
-          <option value="__new__">+ New head…</option>
-        </select>
-        {(head === "Transport" || head === "Hostel") && (
-          <span style={{ fontSize: 10.5, color: "var(--faint)" }}>
-            Only billed to students with a {head.toLowerCase()} assignment.
-            {head === "Transport" && " Each term bills the student's route fee; the amount here is used only when a route has no fee set."}
-          </span>
-        )}
+        <span style={{ flex: "1 1 260px", fontSize: 10.5, color: "var(--faint)" }}>
+          The class fee is split over these terms in proportion to the amounts.
+        </span>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -157,6 +123,8 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
           </div>
         ))}
       </div>
+
+      <TuitionPrices grade={grade} terms={terms} classFee={classFee} />
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
         <button type="button" onClick={addTerm} style={{ fontSize: 11.5, fontWeight: 700, background: "var(--card)", border: "1px solid var(--line)", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>
@@ -186,5 +154,23 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
         </div>
       )}
     </div>
+  );
+}
+
+/** What each Tuition instalment comes to, worked out from the terms as they are typed with the same split that bills students (lib/fee-instalments.ts). */
+function TuitionPrices({ grade, terms, classFee }: { grade: string; terms: FeeInstalmentPlanTerm[]; classFee: number | null }) {
+  // Billing order (due date, then name): the last term takes the rounding.
+  const ordered = [...terms].sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || a.term.localeCompare(b.term));
+  const hint = (text: string) => <div style={{ marginTop: 10, fontSize: 11.5, color: "var(--muted)" }}>{text}</div>;
+
+  if (ordered.length === 0) return null;
+  if (classFee == null) return hint("Save the class fee above to see the price of each instalment.");
+  if (ordered.every((t) => t.amount <= 0)) return hint("Enter an amount for each term to see the price of each instalment.");
+  return (
+    <InstalmentPriceTable
+      terms={ordered.map((t) => t.term)}
+      rows={[{ key: "class", name: `Class ${grade}`, prices: splitProportionally(classFee, ordered.map((t) => t.amount)) }]}
+      note="A student with their own charged fee has that fee split the same way."
+    />
   );
 }

@@ -1312,6 +1312,7 @@ One row per holiday or special day, whatever dates and people it covers. It neve
 | `description` | `String` |  |
 | `amount` | `Decimal` | @db.Decimal(10, 2) |
 | `addedOn` | `DateTime` | @default(now()) @map("added_on") |
+| `discountAmount` | `Decimal` | @default(0) @map("discount_amount") @db.Decimal(12, 2) |
 
 ### `DashboardReminder`
 
@@ -1556,6 +1557,7 @@ One row per holiday or special day, whatever dates and people it covers. It neve
 | `stopName` | `String` | @map("stop_name") |
 | `pickupTime` | `DateTime?` | @map("pickup_time") @db.Time |
 | `sequence` | `Int` |  |
+| `feeAmount` | `Decimal?` | @map("fee_amount") @db.Decimal(10, 2) |
 | `assignments` | `StudentTransportAssignment[]` |  |
 
 ### `StudentTransportAssignment`

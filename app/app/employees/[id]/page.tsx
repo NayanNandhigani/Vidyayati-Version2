@@ -42,12 +42,10 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
   const showStructuredPayroll = await hasFeature(session!.user.schoolId, "payroll.structuredSalary");
   const showLeave = await hasFeature(session!.user.schoolId, "employees.leave");
 
-  const [allAttendance, recentAttendance, payrollRuns, permissions, classes, documents, salaryComponents, allLeaveTypes, leaveRequests, pendingLeaveRequestsRaw, leaveSummary, schoolForAttendance, calendar] = await Promise.all([
+  const [allAttendance, recentAttendance, payrollRuns, documents, salaryComponents, allLeaveTypes, leaveRequests, pendingLeaveRequestsRaw, leaveSummary, schoolForAttendance, calendar] = await Promise.all([
     sdb.staffAttendance.findMany({ where: { staffId: selected.id }, select: { date: true, status: true } }),
     sdb.staffAttendance.findMany({ where: { staffId: selected.id }, orderBy: { date: "desc" }, take: 10 }),
     sdb.payrollRun.findMany({ where: { staffId: selected.id }, orderBy: { month: "desc" }, include: { adjustments: { orderBy: { createdAt: "asc" } } } }),
-    sdb.staffPermission.findMany({ where: { staffId: selected.id } }),
-    sdb.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] }),
     showDocuments ? sdb.personDocument.findMany({ where: { staffId: selected.id, subjectType: "STAFF" }, orderBy: { uploadedAt: "desc" } }) : Promise.resolve([]),
     showStructuredPayroll ? sdb.salaryComponent.findMany({ where: { staffId: selected.id } }) : Promise.resolve([]),
     showLeave ? sdb.staffLeaveType.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
@@ -184,8 +182,6 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
           ptAmount: p.ptAmount ? Number(p.ptAmount) : null,
           lopAmount: p.lopAmount ? Number(p.lopAmount) : null,
         }))}
-        permissions={permissions.map((p) => ({ moduleName: p.moduleName, classId: p.classId, accessLevel: p.accessLevel }))}
-        classes={classes.map((c) => ({ id: c.id, grade: c.grade, section: c.section }))}
         showDocuments={showDocuments}
         documents={documents.map((d) => ({
           id: d.id,

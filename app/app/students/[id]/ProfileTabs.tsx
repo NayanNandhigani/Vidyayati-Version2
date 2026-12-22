@@ -1,7 +1,9 @@
 "use client";
 
+import FeeDuesList from "@/components/FeeDuesList";
+import { totalDues, type Due } from "@/lib/fee-dues";
 import { useState } from "react";
-import { gradeColor, FEE_STATUS_STYLE } from "@/lib/academic";
+import { gradeColor } from "@/lib/academic";
 import { IconUsers, IconCheckSquare, IconEdit, IconReceipt, IconTruck, IconFileText, IconPaperclip, IconClipboard } from "@/components/icons";
 import type { AttendanceStatus } from "@prisma/client";
 import { formatAttendancePercent } from "@/lib/attendance";
@@ -30,7 +32,6 @@ type StudentDetail = {
     stop: { stopName: string; pickupTime: Date | null };
   } | null;
   attendance: { date: Date; status: AttendanceStatus; closed: { mark: string; name: string } | null }[]; // closed = holiday or weekly off, not counted
-  feePayments: { amount: number; paidOn: Date }[];
   profile: ProfileValues;
   age: number | null;
   details: {
@@ -57,7 +58,7 @@ type Props = {
   examResults: ExamResult[];
   latestExamGrade: string | null;
   latestExamPct: number | null;
-  feeInstalments: { id: string; term: string; amount: number; paid: number; dueDate: Date; overdue: boolean }[];
+  dues: Due[];
   features: { medicalInfo: boolean; priorSchool: boolean; siblings: boolean; documents: boolean };
   medical: { address: string | null; bloodGroup: string | null; medicalNotes: string | null };
   emergencyContacts: { id: string; name: string; relation: string; phone: string; priority: number }[];
@@ -65,6 +66,7 @@ type Props = {
   siblings: { id: string; name: string; className: string; admissionNo: string }[];
   documents: PersonDocumentRow[];
   admission: AdmissionDetail | null;
+  showFees: boolean;
   actualFee: number | null;
   chargedFee: number | null;
   isAdmin: boolean;
@@ -120,7 +122,7 @@ export default function ProfileTabs({
   examResults,
   latestExamGrade,
   latestExamPct,
-  feeInstalments,
+  dues,
   features,
   medical,
   emergencyContacts,
@@ -128,22 +130,21 @@ export default function ProfileTabs({
   siblings,
   documents,
   admission,
+  showFees,
   actualFee,
   chargedFee,
   isAdmin,
 }: Props) {
   const showRecords = features.medicalInfo || features.priorSchool || features.siblings;
   const TABS = [
-    ...BASE_TABS,
+    ...BASE_TABS.filter((t) => t.key !== "Fees" || showFees),
     ...(showRecords ? [{ key: "Records" as const, label: "Records", icon: IconFileText }] : []),
     ...(features.documents ? [{ key: "Documents" as const, label: "Documents", icon: IconPaperclip }] : []),
     ...(admission ? [{ key: "Admission" as const, label: "Admission Details", icon: IconClipboard }] : []),
   ];
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("Profile");
 
-  const totalDue = feeInstalments.reduce((s, f) => s + f.amount, 0);
-  const totalPaid = student.feePayments.reduce((s, p) => s + p.amount, 0);
-  const totalDueRemaining = Math.max(0, totalDue - totalPaid);
+  const feeTotals = totalDues(dues);
 
   return (
     <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column" }}>
@@ -310,51 +311,17 @@ export default function ProfileTabs({
         {tab === "Fees" && (
           <>
             <StudentFeeAllocationPanel studentId={student.id} actualFee={actualFee} chargedFee={chargedFee} isAdmin={isAdmin} />
-            <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 16 }}>
-              <StatBox label="Total fee" value={formatINR(totalDue)} />
-              <StatBox label="Paid" value={formatINR(totalPaid)} color="var(--good)" />
-              <StatBox label="Due" value={formatINR(totalDueRemaining)} color="var(--warn)" />
+            <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10, marginBottom: 16 }}>
+              <StatBox label="Total fee before waiver" value={formatINR(feeTotals.total + feeTotals.discount)} />
+              <StatBox label="Waived" value={formatINR(feeTotals.discount)} />
+              <StatBox label="Paid" value={formatINR(feeTotals.paid)} color="var(--good)" />
+              <StatBox label="Due" value={formatINR(feeTotals.pending)} color="var(--warn)" />
             </div>
-            <div style={{ fontSize: 11, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 9 }}>Installments</div>
-            {feeInstalments.length === 0 ? (
-              <div style={{ color: "var(--muted)", fontSize: 13, padding: "16px 0" }}>No fee instalments generated yet — set an instalment plan in Academic Management → Fee Structure.</div>
+            <div style={{ fontSize: 11, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 9 }}>Fee details</div>
+            {dues.length === 0 ? (
+              <div style={{ color: "var(--muted)", fontSize: 13, padding: "16px 0" }}>No fees yet. Set Tuition terms in Fees → Fee Structure, bus fee terms in Transport → Bus fees, or add a fee on the Fees page.</div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {feeInstalments.map((fs) => {
-                  const paid = fs.paid >= fs.amount;
-                  const overdue = fs.overdue;
-                  const status = paid ? "PAID" : overdue ? "OVERDUE" : "PENDING";
-                  const style = FEE_STATUS_STYLE[status];
-                  return (
-                    <div
-                      key={fs.id}
-                      className="m-row" style={{
-                        display: "grid",
-                        gridTemplateColumns: "1.6fr 0.9fr auto",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: "10px 12px",
-                        background: "var(--paper)",
-                        borderRadius: 8,
-                        boxShadow: overdue ? "inset 3px 0 0 var(--critical)" : undefined,
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>{fs.term}</div>
-                        <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 1 }}>
-                          {paid ? "Paid" : `${fs.paid > 0 ? `${formatINR(fs.paid)} paid · ` : ""}Due ${formatDateIST(fs.dueDate)}`}
-                        </div>
-                      </div>
-                      <div className="mono" style={{ fontSize: 12.5, fontWeight: 700, textAlign: "right" }}>
-                        {formatINR(fs.amount)}
-                      </div>
-                      <span className="pill" style={{ background: style.bg, color: style.fg }}>
-                        {style.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <FeeDuesList dues={dues} />
             )}
           </>
         )}

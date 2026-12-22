@@ -6,7 +6,6 @@ import { Prisma, HostelFacilityType } from "@prisma/client";
 import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { runAction, UserError } from "@/lib/action-result";
-import { refreshInstalmentsForStudent } from "@/lib/fee-instalments";
 
 export type FormState = { error?: string };
 
@@ -110,20 +109,16 @@ export async function allocateRoom(roomId: string, studentId: string, bedId?: st
     await sdb.hostelAllocation.create({
       data: scopedCreateData<Prisma.HostelAllocationUncheckedCreateInput>({ roomId, studentId, bedId: resolvedBedId, dateFrom: new Date() }),
     });
-    await refreshInstalmentsForStudent(sdb, studentId);
 
     revalidatePath("/app/hostel");
-    revalidatePath("/app/fees");
   }, "allocateRoom");
 }
 
 export async function removeAllocation(studentId: string) {
   await requireModuleAccess("Hostel", "EDIT");
   const sdb = await getScopedDb();
-  const removed = await sdb.hostelAllocation.deleteMany({ where: { studentId } });
-  if (removed.count > 0) await refreshInstalmentsForStudent(sdb, studentId);
+  await sdb.hostelAllocation.deleteMany({ where: { studentId } });
   revalidatePath("/app/hostel");
-  revalidatePath("/app/fees");
 }
 
 // -------------------------------------------------------------- Facilities

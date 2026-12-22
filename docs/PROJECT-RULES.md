@@ -55,7 +55,11 @@ improve how it's built without damaging it.
 
 - **Staff see only the classes allocated to them.** Only the School
   Admin sees the whole school.
-- **Only School Admins see fees and cash flow.**
+- **Only a Super Admin manages staff access** (2026-12-22). They define
+  access presets and grant one or more to each school's staff, with the
+  classes each person may open. School Admins and platform staff can't.
+- **Only School Admins see fees and cash flow**, plus staff who were given
+  Fees or Accounts access.
 - Every new or reset account gets its **own random one-time starting
   password**, shown to the admin once; the user must change it at first
   sign-in. No shared default password.
@@ -66,10 +70,18 @@ improve how it's built without damaging it.
 
 | Area | Rule | Decided |
 |---|---|---|
-| Transport fees | **Each route bills its own fee.** A student on a route is billed the route's fee for every term of their grade's "Transport" fee plan (the plan sets the terms and due dates). If a route has no fee set, the plan's amount is used. | 2026-12-13 |
+| Transport fees | **The bus fee is charged by stop, not by route, for the whole year.** It is set up only in the Transport section: a fee on each stop, and one list of bus fee terms for the whole school (Transport → Bus fees). The yearly fee is split equally over those terms. A stop with no fee bills nothing. | 2026-12-22 (replaces "each route bills its own fee", 2026-12-13) |
+| Class fees | **Fee Structure in Academic Management has only Tuition.** The class fee is the yearly Tuition fee. | 2026-12-22 |
+| Any other fee | **Added to the student by name and amount** (Fees → Add fee), for one student, several or a whole class. There are no preset heads such as Exam, Admission or Hostel. | 2026-12-22 |
+| Payments | **Staff choose what each payment is for**: terms and added fees, in full or in part. | 2026-12-22 |
+| Fines | **There are no automatic fines or late fees.** A school that wants to fine a student adds it by hand as a fee. | 2026-12-22 |
+| Discounts | **The user picks which fee a discount reduces** (Tuition, Transport or an added fee). It is spread over that fee's unpaid terms and counts toward clearing them. | 2026-12-22 |
 | Bus seats | **Each route has a trip number.** Routes on the same vehicle **and** trip share its seats; a different trip gets the full seat count. Existing routes are Trip 1. | 2026-12-13 |
 | Leavers' fees | **Students who leave (Transferred-out, Inactive, Alumni) and still owe fees stay in the fee records**: listed on the Fees page tagged "Left", counted in totals and CSV exports. | 2026-12-13 |
-| Fee updates | Assigning/unassigning transport or hostel refreshes that student's unpaid instalments. Paid instalments are never changed. | 2026-12-13 |
+| Fee updates | Assigning/unassigning transport, or changing a stop's fee, refreshes that student's unpaid instalments. Paid instalments are never changed. | 2026-12-13 |
+
+| Menu | **Each kind of user has their own short menu** (`components/sidebar-config.ts`): School Admin, staff, parents. Daily work first, setup last. Staff see only the modules the Super Admin granted. New pages go inside an existing item where possible. | 2026-12-22 |
+| Home pages | **Whole-school figures, fees collected and cash flow show on the School Admin's home only.** Staff home shows their own classes or fee collection, and the fee collection there never shows a student's name. | 2026-12-22 |
 
 Still open (ask Nayan before building): whether a student marked
 Transferred/Inactive should be taken off their bus automatically.

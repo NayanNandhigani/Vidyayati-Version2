@@ -44,7 +44,7 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
           for (const s of await sdb.subject.findMany(where)) set(type, s.id, `Subject: ${s.name}`, "/app/institute?panel=subjects");
           break;
         case "FeeStructure":
-          for (const f of await sdb.feeStructure.findMany({ ...where, include: { class: true } })) set(type, f.id, `Fee plan: ${className(f.class)} · ${f.head} · ${f.term}`, "/app/institute?panel=fees");
+          for (const f of await sdb.feeStructure.findMany({ ...where, include: { class: true } })) set(type, f.id, `Fee plan: ${className(f.class)} · ${f.head} · ${f.term}`, f.head === "Transport" ? "/app/transport?tab=fees" : "/app/institute?panel=fees");
           break;
         case "FeeInstalment":
           for (const f of await sdb.feeInstalment.findMany({ ...where, include: { student: true, feeStructure: true } })) set(type, f.id, `Fee instalment: ${studentName(f.student)} · ${f.feeStructure.term} (${formatINR(f.amount)})`, `/app/students/${f.studentId}`);
@@ -56,7 +56,7 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
           for (const d of await sdb.feeDiscount.findMany({ ...where, include: { student: true } })) set(type, d.id, `Fee discount: ${studentName(d.student)}`, `/app/students/${d.studentId}`);
           break;
         case "FeeAdjustment":
-          for (const a of await sdb.feeAdjustment.findMany({ ...where, include: { student: true } })) set(type, a.id, `Extra charge: ${studentName(a.student)} — ${a.description}`, `/app/students/${a.studentId}`);
+          for (const a of await sdb.feeAdjustment.findMany({ ...where, include: { student: true } })) set(type, a.id, `Added fee: ${studentName(a.student)} — ${a.description}`, `/app/students/${a.studentId}`);
           break;
         case "PayrollRun":
           for (const p of await sdb.payrollRun.findMany({ ...where, include: { staff: { include: { user: true } } } })) set(type, p.id, `Payroll: ${p.staff.user.name} (${p.month})`, `/app/employees/${p.staffId}`);
@@ -80,6 +80,9 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
         case "StaffPermission":
           for (const p of await sdb.staffPermission.findMany({ ...where, include: { staff: { include: { user: true } }, class: true } }))
             set(type, p.id, `Permission: ${p.staff.user.name} · ${p.moduleName}${p.class ? ` · ${className(p.class)}` : ""}`, `/app/employees/${p.staffId}`);
+          break;
+        case "StaffAccessGrant":
+          for (const g of await sdb.staffAccessGrant.findMany({ ...where, include: { staff: { include: { user: true } }, preset: true } })) set(type, g.id, `Access: ${g.staff.user.name} · ${g.preset.name}`, `/app/employees/${g.staffId}`);
           break;
         case "Attendance":
           for (const a of await sdb.attendance.findMany({ ...where, include: { student: { include: { class: true } } } }))
@@ -198,7 +201,7 @@ function formatValue(field: string, raw: string, names: Map<string, string>): st
   if (field === "classIds") return raw.split(",").map((id) => names.get(id) ?? "Deleted class").join(", ");
   if ((field === "dayType" || field === "appliesTo") && HOLIDAY_VALUE[raw]) return HOLIDAY_VALUE[raw]!;
   if (ATTENDANCE[raw]) return ATTENDANCE[raw]!;
-  if (/^(amount|chargedFee|actualFee|value|cost|feeAmount)$/i.test(field) && Number.isFinite(Number(raw))) return formatINR(Number(raw));
+  if (/^(amount|chargedFee|actualFee|value|cost|feeAmount|discountAmount)$/i.test(field) && Number.isFinite(Number(raw))) return formatINR(Number(raw));
   const d = /^\w{3} \w{3} \d{2} \d{4}/.test(raw) || /^\d{4}-\d{2}-\d{2}T/.test(raw) ? new Date(raw) : null;
   if (d && !Number.isNaN(d.getTime())) return formatDateIST(d);
   return raw;

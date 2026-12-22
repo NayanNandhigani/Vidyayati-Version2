@@ -99,8 +99,8 @@ export const FEATURE_REGISTRY = {
   },
   "fees.discountsAndFines": {
     module: "Fees",
-    label: "Discount rules & late-fee calculation",
-    description: "Scholarship/sibling discount rules and automatic late-fee calculation on overdue fees.",
+    label: "Fee discounts",
+    description: "Scholarship, sibling and other discounts on the fee you choose.",
   },
   "fees.gstReceipts": {
     module: "Fees",
@@ -129,8 +129,8 @@ export const FEATURE_REGISTRY = {
   },
   "transport.complianceAndFees": {
     module: "Transport",
-    label: "Vehicle/driver compliance & distance-based fees",
-    description: "License/insurance/fitness expiry tracking per route, and zone/distance-based transport fee slabs.",
+    label: "Vehicle/driver compliance",
+    description: "License/insurance/fitness expiry tracking per vehicle.",
   },
   "library.barcodesAndFines": {
     module: "Library",

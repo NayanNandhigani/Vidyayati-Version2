@@ -14,23 +14,6 @@ async function requireAdmin() {
   if (session!.user.role !== "SCHOOL_ADMIN") throw new Error("Only a School Admin can manage the institute.");
 }
 
-// Attendance access for a class is tied to actually teaching it — being the
-// class teacher or a co-teacher — rather than a general school-wide toggle;
-// see setClassTeacher/createClass here and addCoTeacher/removeCoTeacher in
-// depth-actions.ts, all of which call these two to keep StaffPermission in
-// sync whenever a class's teachers change.
-export async function grantClassAttendanceAccess(sdb: Awaited<ReturnType<typeof getScopedDb>>, staffId: string, classId: string) {
-  await sdb.staffPermission.upsert({
-    where: { staffId_moduleName_classId: { staffId, moduleName: "Attendance", classId } },
-    update: { accessLevel: "EDIT" },
-    create: scopedCreateData<Prisma.StaffPermissionUncheckedCreateInput>({ staffId, moduleName: "Attendance", classId, accessLevel: "EDIT" }),
-  });
-}
-
-export async function revokeClassAttendanceAccess(sdb: Awaited<ReturnType<typeof getScopedDb>>, staffId: string, classId: string) {
-  await sdb.staffPermission.deleteMany({ where: { staffId, moduleName: "Attendance", classId } });
-}
-
 export type FormState = { error?: string; success?: boolean };
 
 const NUMERIC_GRADE = /^(1[0-2]|[1-9])$/;
@@ -73,7 +56,7 @@ export async function createClass(_prevState: FormState, formData: FormData): Pr
 
   const newTeacherStaffId = typeof classTeacherStaffId === "string" && classTeacherStaffId ? classTeacherStaffId : null;
   if (newTeacherStaffId) await sdb.staffProfile.findUniqueOrThrow({ where: { id: newTeacherStaffId }, select: { id: true } });
-  const newClass = await sdb.class.create({
+  await sdb.class.create({
     data: scopedCreateData<Prisma.ClassUncheckedCreateInput>({
       yearId: currentYear.id,
       grade: gradeTrim,
@@ -81,7 +64,6 @@ export async function createClass(_prevState: FormState, formData: FormData): Pr
       classTeacherStaffId: newTeacherStaffId,
     }),
   });
-  if (newTeacherStaffId) await grantClassAttendanceAccess(sdb, newTeacherStaffId, newClass.id);
 
   revalidatePath("/app/institute");
   return { success: true };
@@ -90,15 +72,9 @@ export async function createClass(_prevState: FormState, formData: FormData): Pr
 export async function setClassTeacher(classId: string, staffId: string | null) {
   await requireAdmin();
   const sdb = await getScopedDb();
-  const existing = await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { classTeacherStaffId: true } });
+  await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { id: true } });
   if (staffId) await sdb.staffProfile.findUniqueOrThrow({ where: { id: staffId }, select: { id: true } });
   await sdb.class.update({ where: { id: classId }, data: { classTeacherStaffId: staffId } });
-
-  if (existing.classTeacherStaffId && existing.classTeacherStaffId !== staffId) {
-    const stillCoTeacher = await sdb.classCoTeacher.findUnique({ where: { classId_staffId: { classId, staffId: existing.classTeacherStaffId } } });
-    if (!stillCoTeacher) await revokeClassAttendanceAccess(sdb, existing.classTeacherStaffId, classId);
-  }
-  if (staffId) await grantClassAttendanceAccess(sdb, staffId, classId);
 
   revalidatePath("/app/institute");
   revalidatePath("/app/timetable");
@@ -234,7 +210,8 @@ export async function setClassFeeDefault(grade: string, actualFee: number) {
 
 export type FeeInstalmentPlanTerm = FeePlanTerm;
 
-// Saves a grade's instalment plan (applied to every section/class in that
+// Saves a grade's Tuition instalment plan (bus fee terms are set in the
+// Transport section, app/app/transport/actions.ts) (applied to every section/class in that
 // grade for the current year, since FeeStructure is keyed by classId but
 // the admin thinks in terms of a grade) and immediately regenerates every
 // active student's FeeInstalment rows from it. Never overwrites or removes
@@ -242,9 +219,8 @@ export type FeeInstalmentPlanTerm = FeePlanTerm;
 // Returns problems as { error } rather than throwing: Next.js hides thrown
 // server-action messages in production, so the admin would only see a
 // generic failure.
-export async function saveFeeInstalmentPlan(grade: string, head: string, terms: FeeInstalmentPlanTerm[]): Promise<InstalmentPlanResult | { error: string }> {
+export async function saveFeeInstalmentPlan(grade: string, terms: FeeInstalmentPlanTerm[]): Promise<InstalmentPlanResult | { error: string }> {
   await requireAdmin();
-  const trimmedHead = head.trim() || "Tuition";
   if (terms.length === 0) return { error: "Add at least one instalment term." };
   for (const t of terms) {
     if (!t.term.trim()) return { error: "Every instalment needs a term name." };
@@ -256,7 +232,7 @@ export async function saveFeeInstalmentPlan(grade: string, head: string, terms: 
   const currentYear = await sdb.academicYear.findFirst({ where: { isCurrent: true } });
   if (!currentYear) return { error: "Set an active academic year in Settings first." };
 
-  const result = await applyFeePlan(sdb, currentYear.id, grade, trimmedHead, terms);
+  const result = await applyFeePlan(sdb, currentYear.id, grade, "Tuition", terms);
 
   revalidatePath("/app/institute");
   revalidatePath("/app/fees");

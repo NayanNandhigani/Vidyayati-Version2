@@ -5,9 +5,8 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
-import { parseMoney } from "@/lib/validation";
 import { UserError, requireMoney, runAction, type ActionResult } from "@/lib/action-result";
-import { refreshInstalmentsForStudent } from "@/lib/fee-instalments";
+import { applyBusFeeTerms, refreshInstalmentsForStudent, type BusFeeTerm } from "@/lib/fee-instalments";
 import { parseTripNumber } from "@/lib/transport";
 import type { ScopedDb } from "@/lib/tenant-db";
 
@@ -19,13 +18,10 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
 
   const name = formData.get("name");
   const vehicleId = formData.get("vehicleId");
-  const feeAmount = formData.get("feeAmount");
   const trip = parseTripNumber(formData.get("tripNumber"));
   if ("error" in trip) return { error: trip.error };
 
   if (typeof name !== "string" || !name.trim()) return { error: "Route name is required." };
-  const fee = parseMoney(feeAmount, "Route fee");
-  if (fee.error) return { error: fee.error };
 
   const vehicleIdValue = typeof vehicleId === "string" && vehicleId ? vehicleId : null;
   if (vehicleIdValue) {
@@ -37,7 +33,6 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
     data: scopedCreateData<Prisma.TransportRouteUncheckedCreateInput>({
       name: name.trim(),
       vehicleId: vehicleIdValue,
-      feeAmount: fee.value,
       tripNumber: trip.value,
     }),
   });
@@ -46,14 +41,13 @@ export async function createRoute(_prevState: FormState, formData: FormData): Pr
   redirect(`/app/transport?tab=routes&route=${route.id}`);
 }
 
-export async function updateRouteVehicleAndFee(routeId: string, vehicleId: string | null, feeAmount: number | null, tripNumber = 1) {
+export async function updateRouteVehicle(routeId: string, vehicleId: string | null, tripNumber = 1) {
   return runAction(async () => {
     await requireModuleAccess("Transport", "EDIT");
-    requireMoney(feeAmount, "Route fee");
     const sdb = await getScopedDb();
     const trip = parseTripNumber(tripNumber);
     if ("error" in trip) throw new UserError(trip.error);
-    const before = await sdb.transportRoute.findUnique({ where: { id: routeId }, select: { feeAmount: true, vehicleId: true, tripNumber: true, _count: { select: { assignments: true } } } });
+    const before = await sdb.transportRoute.findUnique({ where: { id: routeId }, select: { vehicleId: true, tripNumber: true, _count: { select: { assignments: true } } } });
     if (!before) throw new UserError("This route no longer exists. Please refresh the page.");
     if (vehicleId) {
       const vehicle = await sdb.transportVehicle.findUnique({ where: { id: vehicleId }, select: { id: true, capacity: true } });
@@ -67,35 +61,52 @@ export async function updateRouteVehicleAndFee(routeId: string, vehicleId: strin
         }
       }
     }
-    await sdb.transportRoute.update({ where: { id: routeId }, data: { vehicleId, feeAmount, tripNumber: trip.value } });
-    // The route's fee is what its students are billed for Transport, so a
-    // changed fee refreshes their unpaid instalments (paid ones never change).
-    const oldFee = before.feeAmount != null ? Number(before.feeAmount) : null;
-    if (oldFee !== feeAmount) {
-      const riders = await sdb.studentTransportAssignment.findMany({ where: { routeId }, select: { studentId: true } });
-      for (const r of riders) await refreshInstalmentsForStudent(sdb, r.studentId);
-      if (riders.length > 0) revalidatePath("/app/fees");
-    }
+    await sdb.transportRoute.update({ where: { id: routeId }, data: { vehicleId, tripNumber: trip.value } });
     revalidatePath("/app/transport");
-  }, "updateRouteVehicleAndFee");
+  }, "updateRouteVehicle");
 }
 
-export async function addStop(routeId: string, stopName: string, pickupTime: string) {
+export async function addStop(routeId: string, stopName: string, pickupTime: string, feeAmount: number | null): Promise<ActionResult> {
   await requireModuleAccess("Transport", "EDIT");
-  const sdb = await getScopedDb();
-  await sdb.transportRoute.findUniqueOrThrow({ where: { id: routeId }, select: { id: true } });
-  const count = await sdb.transportStop.count({ where: { routeId } });
+  return runAction(async () => {
+    const trimmed = stopName.trim();
+    if (!trimmed) throw new UserError("Stop name is required.");
+    const fee = requireMoney(feeAmount, "Bus fee");
+    const sdb = await getScopedDb();
+    const route = await sdb.transportRoute.findUnique({ where: { id: routeId }, select: { id: true } });
+    if (!route) throw new UserError("This route no longer exists. Please refresh the page.");
+    const count = await sdb.transportStop.count({ where: { routeId } });
+    await sdb.transportStop.create({
+      data: scopedCreateData<Prisma.TransportStopUncheckedCreateInput>({
+        routeId,
+        stopName: trimmed,
+        pickupTime: pickupTime ? new Date(`1970-01-01T${pickupTime}:00`) : null,
+        feeAmount: fee,
+        sequence: count + 1,
+      }),
+    });
+    revalidatePath("/app/transport");
+    return {};
+  }, "addStop");
+}
 
-  await sdb.transportStop.create({
-    data: scopedCreateData<Prisma.TransportStopUncheckedCreateInput>({
-      routeId,
-      stopName,
-      pickupTime: pickupTime ? new Date(`1970-01-01T${pickupTime}:00`) : null,
-      sequence: count + 1,
-    }),
-  });
-
-  revalidatePath("/app/transport");
+/** Saves the terms every stop's yearly fee is split over, for the whole school, and refreshes students' unpaid bus instalments. */
+export async function saveBusFeeTerms(terms: BusFeeTerm[]): Promise<ActionResult<{ skipped: string[] }>> {
+  await requireModuleAccess("Transport", "EDIT");
+  return runAction(async () => {
+    if (terms.length === 0) throw new UserError("Add at least one term.");
+    for (const t of terms) {
+      if (!t.term.trim()) throw new UserError("Every term needs a name.");
+      if (!t.dueDate || Number.isNaN(Date.parse(t.dueDate))) throw new UserError(`${t.term.trim()} needs a due date.`);
+    }
+    const sdb = await getScopedDb();
+    const year = await sdb.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    if (!year) throw new UserError("Set an active academic year in Settings first.");
+    const result = await applyBusFeeTerms(sdb, year.id, terms.map((t) => ({ term: t.term, dueDate: t.dueDate })));
+    if ("error" in result) throw new UserError(result.error);
+    for (const path of ["/app/transport", "/app/fees", "/app/students", "/app/dashboard", "/app/reports"]) revalidatePath(path);
+    return { skipped: result.flagged.map((f) => f.studentName) };
+  }, "saveBusFeeTerms");
 }
 
 /** Renames a route. */
@@ -141,19 +152,26 @@ export async function deleteRoute(routeId: string): Promise<ActionResult> {
   }, "deleteRoute");
 }
 
-/** Edits a stop's name and pickup time. */
-export async function updateStop(stopId: string, stopName: string, pickupTime: string): Promise<ActionResult> {
+/** Edits a stop's name, pickup time and yearly bus fee. */
+export async function updateStop(stopId: string, stopName: string, pickupTime: string, feeAmount: number | null): Promise<ActionResult> {
   await requireModuleAccess("Transport", "EDIT");
   return runAction(async () => {
     const trimmed = stopName.trim();
     if (!trimmed) throw new UserError("Stop name is required.");
+    const fee = requireMoney(feeAmount, "Bus fee");
     const sdb = await getScopedDb();
-    const stop = await sdb.transportStop.findUnique({ where: { id: stopId }, select: { id: true } });
+    const stop = await sdb.transportStop.findUnique({ where: { id: stopId }, select: { feeAmount: true } });
     if (!stop) throw new UserError("This stop no longer exists. Please refresh the page.");
     await sdb.transportStop.update({
       where: { id: stopId },
-      data: { stopName: trimmed, pickupTime: pickupTime ? new Date(`1970-01-01T${pickupTime}:00`) : null },
+      data: { stopName: trimmed, pickupTime: pickupTime ? new Date(`1970-01-01T${pickupTime}:00`) : null, feeAmount: fee },
     });
+    // The stop's fee is what its students are billed for Transport, so a
+    // changed fee refreshes their unpaid instalments (paid ones never change).
+    if ((stop.feeAmount != null ? Number(stop.feeAmount) : null) !== fee) {
+      const riders = await sdb.studentTransportAssignment.findMany({ where: { stopId }, select: { studentId: true } });
+      for (const r of riders) await refreshStudentInstalments(sdb, r.studentId);
+    }
     revalidatePath("/app/transport");
     return {};
   }, "updateStop");

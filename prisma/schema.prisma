@@ -111,8 +111,8 @@ model School {
   consecutiveAbsenceAlertDays     Int?     @map("consecutive_absence_alert_days") // flag a student after this many consecutive ABSENT days; null = not configured
   resultsLockUntilFeesCleared     Boolean  @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed
   homeworkGraceDays               Int?     @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched
-  feeLateFinePerDay               Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount
-  feeLateFineGraceDays            Int?     @map("fee_late_fine_grace_days") // days past due before the fine starts accruing
+  feeLateFinePerDay               Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // unused since 2026-12-22: there are no automatic late fines
+  feeLateFineGraceDays            Int?     @map("fee_late_fine_grace_days") // unused, see feeLateFinePerDay
   gstNumber                       String?  @map("gst_number")
   gstRatePercent                  Decimal? @map("gst_rate_percent") @db.Decimal(5, 2)
   accountsApprovalThreshold       Decimal? @map("accounts_approval_threshold") @db.Decimal(12, 2) // a manual transaction at or above this amount needs a second admin's approval before posting; null = feature not configured
@@ -185,6 +185,7 @@ model School {
   accountsTransactions        AccountsTransaction[]
   admissionEnquiries          AdmissionEnquiry[]
   staffPermissions            StaffPermission[]
+  staffAccessGrants           StaffAccessGrant[]
   websiteSettings             WebsiteSettings?
   websiteElements             WebsiteElement[]
   idCardTemplates             IdCardTemplate[]
@@ -863,6 +864,7 @@ model StaffProfile {
   profileReviewNote  String?   @map("profile_review_note") @db.Text
 
   permissions            StaffPermission[]
+  accessGrants           StaffAccessGrant[]
   classesAsTeacher       Class[]                @relation("ClassTeacher")
   timetableSlots         TimetableSlot[]
   payrollRuns            PayrollRun[]
@@ -926,8 +928,7 @@ model StaffPermission {
   // class they're restricted to. Postgres doesn't treat multiple NULLs as
   // duplicates under a unique constraint, so "at most one school-wide row"
   // is enforced by always writing through upsert() on the compound key
-  // below, never a blind create — see cyclePermission in
-  // app/app/employees/actions.ts.
+  // below, never a blind create.
   classId     String?      @map("class_id")
   class       Class?       @relation(fields: [classId], references: [id], onDelete: Cascade)
   accessLevel AccessLevel  @default(NONE) @map("access_level")
@@ -935,6 +936,50 @@ model StaffPermission {
   @@unique([staffId, moduleName, classId])
   @@index([schoolId])
   @@map("staff_permissions")
+}
+
+// Staff access (Nayan, 2026-12-22). The Super Admin names a preset once
+// ("Class Teacher"), shared by all schools, and grants one or more to each
+// school's staff. Staff access is worked out from these grants only (see
+// lib/access-presets.ts); StaffPermission above is kept for its history but
+// is no longer read or written.
+model AccessPreset {
+  id        String               @id @default(cuid())
+  name      String               @unique
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  modules   AccessPresetModule[]
+  grants    StaffAccessGrant[]
+
+  @@map("access_presets")
+}
+
+model AccessPresetModule {
+  id          String       @id @default(cuid())
+  presetId    String       @map("preset_id")
+  preset      AccessPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
+  moduleName  String       @map("module_name") // one of SCHOOL_MODULES
+  accessLevel AccessLevel  @map("access_level")
+
+  @@unique([presetId, moduleName])
+  @@map("access_preset_modules")
+}
+
+model StaffAccessGrant {
+  id        String       @id @default(cuid())
+  schoolId  String       @map("school_id")
+  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staffId   String       @map("staff_id")
+  staff     StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  presetId  String       @map("preset_id")
+  preset    AccessPreset @relation(fields: [presetId], references: [id], onDelete: Restrict)
+  classIds  String[]     @default([]) @map("class_ids") // for the class-scoped modules in the preset
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@unique([staffId, presetId])
+  @@index([schoolId])
+  @@index([presetId])
+  @@map("staff_access_grants")
 }
 
 // Vidya Yati's own team, as opposed to StaffProfile (a school's staff).
@@ -1083,6 +1128,7 @@ model AcademicYear {
   classes          Class[]
   exams            Exam[]
   feeStructures    FeeStructure[]
+  feeDiscounts     FeeDiscount[]
   classFeeDefaults ClassFeeDefault[]
   terms            Term[]
   academicGrades   AcademicGrade[]
@@ -2024,6 +2070,10 @@ model FeeInstalment {
   amount         Decimal      @db.Decimal(12, 2)
   createdAt      DateTime     @default(now()) @map("created_at")
 
+  // What discounts take off this term. Kept in step by lib/fee-sync.ts,
+  // never edited directly.
+  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(12, 2)
+
   payments FeePayment[]
 
   @@unique([studentId, feeStructureId])
@@ -2043,8 +2093,12 @@ model FeePayment {
   school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   studentId       String           @map("student_id")
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeInstalmentId String           @map("fee_instalment_id")
-  feeInstalment   FeeInstalment    @relation(fields: [feeInstalmentId], references: [id], onDelete: Cascade)
+  // A payment is for exactly one of: a term (feeInstalmentId) or an added
+  // fee (feeAdjustmentId).
+  feeInstalmentId String?          @map("fee_instalment_id")
+  feeInstalment   FeeInstalment?   @relation(fields: [feeInstalmentId], references: [id], onDelete: Cascade)
+  feeAdjustmentId String?          @map("fee_adjustment_id")
+  feeAdjustment   FeeAdjustment?   @relation(fields: [feeAdjustmentId], references: [id], onDelete: NoAction)
   amount          Decimal          @db.Decimal(12, 2)
   method          String
   referenceNo     String?          @map("reference_no")
@@ -2054,6 +2108,7 @@ model FeePayment {
   @@index([schoolId])
   @@index([studentId])
   @@index([feeInstalmentId])
+  @@index([feeAdjustmentId])
   @@map("fee_payments")
 }
 
@@ -2082,7 +2137,16 @@ model FeeDiscount {
   valueType DiscountValueType @map("value_type")
   value     Decimal           @db.Decimal(10, 2) // a percent (0-100) or a flat rupee amount, per valueType
   note      String?
-  createdAt DateTime          @default(now()) @map("created_at")
+
+  // Which fee it reduces: a plan head ("Tuition"/"Transport") in one
+  // academic year, or a single added fee.
+  yearId          String?        @map("year_id")
+  year            AcademicYear?  @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  head            String?
+  feeAdjustmentId String?        @map("fee_adjustment_id")
+  feeAdjustment   FeeAdjustment? @relation(fields: [feeAdjustmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([schoolId])
   @@index([studentId])
@@ -2104,6 +2168,11 @@ model FeeAdjustment {
   description String
   amount      Decimal  @db.Decimal(10, 2)
   addedOn     DateTime @default(now()) @map("added_on")
+
+  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(12, 2) // kept in step by lib/fee-sync.ts
+
+  payments  FeePayment[]
+  discounts FeeDiscount[]
 
   @@index([schoolId])
   @@index([studentId])
@@ -2419,9 +2488,7 @@ model TransportRoute {
   vehicleId String?           @map("vehicle_id")
   vehicle   TransportVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
-  // A flat per-route transport fee — the "zone/distance-based fee slab"
-  // ask, modeled simply as one fee per route rather than a separate
-  // zone concept, since a route is already the natural grouping.
+  // Unused since 2026-12-22: the bus fee is set on each stop (TransportStop.feeAmount).
   feeAmount Decimal? @map("fee_amount") @db.Decimal(10, 2)
 
   // Which trip of its vehicle this route is (1, 2, ...). Routes on the same
@@ -2533,6 +2600,10 @@ model TransportStop {
   stopName   String         @map("stop_name")
   pickupTime DateTime?      @map("pickup_time") @db.Time
   sequence   Int
+
+  // What a student picked up here pays for the whole year (Nayan,
+  // 2026-12-22), split over the school's bus fee terms. Null = not billed.
+  feeAmount Decimal? @map("fee_amount") @db.Decimal(10, 2)
 
   assignments StudentTransportAssignment[]
 

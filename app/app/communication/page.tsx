@@ -2,6 +2,8 @@ import { auth } from "@/auth";
 import { formatIST } from "@/lib/ist";
 import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
+import { STAFF_NOTICE_WHERE, parentNoticeWhere } from "@/lib/notices";
+import type { Prisma } from "@prisma/client";
 import ComposeForm from "./ComposeForm";
 import { PendingAnnouncementsPanel } from "./PendingAnnouncementsPanel";
 import WithdrawButton from "./WithdrawButton";
@@ -67,7 +69,7 @@ export default async function CommunicationPage() {
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 16, height: "var(--page-h)", boxSizing: "border-box" }}>
       <div>
         <div className="disp" style={{ fontSize: 21 }}>
-          Communication
+          Notices
         </div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>In-app announcements &amp; circulars</div>
       </div>
@@ -129,30 +131,13 @@ async function RecipientView() {
   const sdb = await getScopedDb();
   const role = session!.user.role;
 
-  let audienceFilter: { OR: Array<Record<string, unknown>> };
-  const classIdForFilter: string | null = null;
-  let studentIds: string[] = [];
-
+  let where: Prisma.AnnouncementWhereInput = STAFF_NOTICE_WHERE;
   if (role === "PARENT") {
     const parent = await sdb.parent.findUnique({ where: { userId: session!.user.id }, include: { studentLinks: { include: { student: true } } } });
-    studentIds = parent?.studentLinks.map((l) => l.studentId) ?? [];
-    const classIds = [...new Set(parent?.studentLinks.map((l) => l.student.classId) ?? [])];
-    audienceFilter = {
-      OR: [
-        { audienceType: "ALL_PARENTS" },
-        { audienceType: "SPECIFIC_CLASS", audienceTarget: { in: classIds } },
-        { audienceType: "SPECIFIC_STUDENT", audienceTarget: { in: studentIds } },
-      ],
-    };
-  } else {
-    audienceFilter = { OR: [{ audienceType: "ALL_STAFF" }] };
+    where = parentNoticeWhere(parent?.studentLinks.map((l) => ({ studentId: l.studentId, classId: l.student.classId })) ?? []);
   }
 
-  const announcements = await sdb.announcement.findMany({
-    where: { approvalStatus: "APPROVED", withdrawnAt: null, ...audienceFilter },
-    orderBy: { publishedOn: "desc" },
-    take: 30,
-  });
+  const announcements = await sdb.announcement.findMany({ where, orderBy: { publishedOn: "desc" }, take: 30 });
 
   // Mark visible announcements as read for this user (idempotent).
   if (announcements.length > 0) {
@@ -165,7 +150,7 @@ async function RecipientView() {
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Announcements
+        Notices
       </div>
       {announcements.length === 0 ? (
         <div className="card" style={{ padding: 32, textAlign: "center", color: "var(--muted)" }}>

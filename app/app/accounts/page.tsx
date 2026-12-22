@@ -66,7 +66,7 @@ export default async function AccountsPage() {
     <div className="app-page acc-page" style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 16, height: "var(--page-h)", boxSizing: "border-box" }}>
       <div>
         <div className="disp" style={{ fontSize: 21 }}>
-          Accounts
+          Income and Expenses
         </div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Simple cash flow — income and expenses in one place, no double-entry bookkeeping · {formatDate(new Date())}</div>
       </div>

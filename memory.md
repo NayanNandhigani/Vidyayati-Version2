@@ -841,8 +841,92 @@ popup) and weekly offs in **Settings → Academic Calendar**.
   holiday, WO weekly off); the old list is under "Daily log".
 - Migration `20261222000000_holidays` is additive only.
 
+## 2026-12-22 — School fees: four billing gaps fixed
+
+Nayan's decisions are in `docs/PROJECT-RULES.md` section 6. How it works:
+
+- `lib/fee-dues.ts` (pure) turns a student's instalments and added fees
+  into one list of dues. The Fees page, student
+  profile, parent view, Reports and the payment action all use it, so
+  they can't disagree. Don't total fees any other way.
+- `lib/fee-sync.ts` stores each term's discount share. Call
+  `syncStudentDiscounts` after any change to a discount, payment or
+  instalment.
+- Bus fees are set up only in Transport (Nayan, 2026-12-22): a yearly fee
+  on each stop (`transport_stops.fee_amount`), split equally over one list
+  of terms for the whole school (Transport → Bus fees). The terms are
+  stored as `fee_structures` rows with head Transport on every class; a
+  class added later gets a copy when its first student is billed.
+  `transport_routes.fee_amount` is no longer read. Migration
+  `20261222140000_transport_stop_fee` copies each route's fee to its stops.
+- Fee Structure (Tuition) and Transport → Bus fees show the rupee price of
+  every instalment, using the same split functions as billing.
+- There are no automatic late fines (Nayan, 2026-12-22). The daily late
+  fine and its settings are gone; a fine is added by hand as a fee.
+  `schools.fee_late_fine_per_day` and `fee_late_fine_grace_days` remain
+  in the database but nothing reads them.
+- `lib/fee-discounts.ts` spreads a discount. A term already cleared keeps
+  the discount it was cleared with; removing the discount makes the
+  difference owed again.
+- `fee_payments` rows are for a term or an added fee
+  (`fee_adjustment_id`), so `fee_instalment_id` can now be null.
+- A Tuition or Transport discount belongs to one academic year and does
+  not carry into the next.
+- Instalments from any other old plan head are left exactly as they are.
+- Migration `20261222120000_fee_dues_payments_discounts` adds columns;
+  `20261222130000_no_automatic_late_fines` drops the four late fine
+  columns it added, which were never used. This is an exception to the
+  additive-only rule: no released code or live data ever had those
+  columns, and production gets both migrations together.
+
+## 2026-12-22 — Staff access moves to the Super Admin (access presets)
+
+Nayan's rule: **only a Super Admin manages what school staff can open.**
+The School Admin's "Access & Permissions" tab is removed.
+
+- **Super Admin → Access presets**: named presets (None / View / Edit per
+  module), one list for all schools. A preset someone holds can't be deleted.
+- **Schools → a school → Access management → Staff access**: tick one or
+  more presets per employee and pick the classes. Platform staff can't see
+  or save either screen.
+- Students, Attendance, Exams, Homework and Timetable are always limited to
+  the picked classes. Where presets overlap the higher level wins.
+- `lib/access-presets.ts` works access out from the grants on every request,
+  so editing a preset applies at once to everyone who holds it.
+- `staff_permissions` is kept but **no longer read**: staff have no access
+  until a Super Admin grants a preset.
+- Making someone a class teacher or co-teacher no longer gives them
+  attendance access by itself.
+- Student, exam and homework pages now open for staff with class-only
+  access (they used to demand school-wide access). Exams ignores a
+  `?classId=` the person can't view. A student's fees show only to School
+  Admins and staff with Fees access.
+- Classes belong to an academic year, so class access is granted again when
+  the new year's classes are created.
+- Migration `20261222120000_access_presets` is additive (three new tables).
+
 ## 2026-12-22 — School staff form: old school-only fields removed
 - Nayan: "remove the old school fields if are not used". Section 8 "Other details" is gone from the Add staff / Edit / My profile form and the staff profile view.
 - Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.
 - Removed from the form: blood group, marital status, nationality, alternate mobile, reporting manager, work location, driving licence, qualifications, specialization, teaching certification, years of experience, previous employer/designation, pay grade, bank name, PF, ESI. None was read anywhere else in the app.
 - Database columns were NOT dropped (additive-only rule); old saved values stay untouched and are no longer shown or edited.
+
+## 2026-12-22 — Simpler menu and a home page for each kind of user
+
+Nayan approved the menu mockup ("go with this menu").
+
+- `components/sidebar-config.ts` holds one menu per role. `menuFor()`
+  filters it by the school's switched-off modules and a staff member's
+  granted accesses. An item can hold several pages, shown as tabs above the
+  page: Fees (Student fees, Fee Structure), Students (Students,
+  Certificates), Notices and Events, School Setup (Academic Management,
+  Settings). Parents get the rarely used pages under More (`/app/more`).
+- No page was removed and no address changed. Fee Structure moved from
+  Academic Management to Fees. Pages took the menu's names: Staff
+  (Employees), Income and Expenses (Accounts), Notices (Communication).
+- The activity log keeps the old module names (`moduleLabelForPath`), so
+  Super Admin usage reports stay continuous.
+- Home (`/app/dashboard`) is `AdminHome`, `StaffHome` or `ParentHome`.
+  Staff home is built from the person's accesses. Reminders, notes and the
+  school-wide charts stay on the admin's home only, below the daily list.
+- No database changes. Builds on PR 22 (fees) and PR 23 (staff access).

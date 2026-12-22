@@ -2,6 +2,7 @@ import { AccessLevel } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { cache } from "react";
+import { effectivePermissions, type PermissionRow } from "@/lib/access-presets";
 
 const LEVEL_RANK: Record<AccessLevel, number> = {
   NONE: 0,
@@ -19,13 +20,14 @@ export const getSchoolDisabledModules = cache(async (schoolId: string): Promise<
   return school?.disabledModules ?? [];
 });
 
-export const getStaffPermissionRows = cache(async (userId: string) => {
-  const staff = await db.staffProfile.findUnique({ where: { userId }, include: { permissions: true } });
-  return staff?.permissions ?? [];
+/** What a staff member may open, from the access presets the Super Admin granted them (lib/access-presets.ts). */
+export const getStaffPermissionRows = cache(async (userId: string): Promise<PermissionRow[]> => {
+  const staff = await db.staffProfile.findUnique({ where: { userId }, select: { accessGrants: { select: { classIds: true, preset: { select: { modules: true } } } } } });
+  return effectivePermissions((staff?.accessGrants ?? []).map((g) => ({ classIds: g.classIds, modules: g.preset.modules })));
 });
 
 /**
- * Staff permissions are per-module (see StaffPermission), not a fixed
+ * Staff permissions are per-module (see AccessPreset), not a fixed
  * "Teacher" role — call this from a module's pages/server actions to check
  * the current user can access it. School Admins implicitly have EDIT access
  * to everything (the top of the two-tier View/Edit ladder). Throws if the
@@ -33,13 +35,10 @@ export const getStaffPermissionRows = cache(async (userId: string) => {
  *
  * `classId`, when the module is one of the class-scoped ones (Students,
  * Attendance, Exams, Homework, Timetable), checks access to that specific
- * class. Resolution order: a school-wide row (StaffPermission.classId ===
- * null) for the module wins regardless of which class was requested — an
- * admin granting blanket access to a module shouldn't need one row per
- * class. Otherwise, a row scoped to exactly the requested classId is used.
- * No matching row → NONE, same as today. Omitting `classId` entirely only
- * ever resolves the school-wide row — callers doing a class-scoped action
- * must pass it.
+ * class: staff only ever hold these modules for the classes picked on their
+ * grant. No matching row → NONE. Omitting `classId` for such a module
+ * refuses every staff member, so callers doing a class-scoped action must
+ * pass it, and pages listing several classes use requireAnyClassAccess().
  */
 export async function requireModuleAccess(
   moduleName: string,
@@ -95,6 +94,18 @@ export async function getPermittedClassIds(moduleName: string, minimum: AccessLe
   const rows = (await getStaffPermissionRows(session.user.id)).filter((p) => p.moduleName === moduleName && LEVEL_RANK[p.accessLevel] >= LEVEL_RANK[minimum]);
   if (rows.some((p) => p.classId === null)) return "ALL";
   return new Set(rows.map((p) => p.classId).filter((id): id is string => id !== null));
+}
+
+/**
+ * For a class-scoped module's pages: lets the session in if it has at least
+ * `minimum` on any class, and returns those classes (see
+ * getPermittedClassIds). Throws otherwise.
+ */
+export async function requireAnyClassAccess(moduleName: string, minimum: AccessLevel = "VIEW"): Promise<"ALL" | Set<string>> {
+  const permitted = await getPermittedClassIds(moduleName, minimum);
+  // Checks the session, the role and the school's module switch, and throws if no class qualifies.
+  await requireModuleAccess(moduleName, minimum, permitted === "ALL" ? undefined : [...permitted][0]);
+  return permitted;
 }
 
 /**

@@ -10,13 +10,15 @@ import AddStopForm from "./AddStopForm";
 import RouteDetailForm from "./RouteDetailForm";
 import StopRow from "./StopRow";
 import { busiestTripLoad, seatsUsedOnTrip, type RouteSeats } from "@/lib/transport";
+import BusFeesPanel from "./BusFeesPanel";
+import { getBusFeeTerms } from "@/lib/fee-instalments";
 import RouteNameControls from "./RouteNameControls";
 import { VehicleColumnCard, type VehicleColumn } from "./AssignmentsPanel";
 import { AttendanceRosterPanel } from "./AttendancePanel";
 
-const TABS = ["vehicles", "routes", "assignments", "attendance"] as const;
+const TABS = ["vehicles", "routes", "fees", "assignments", "attendance"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { vehicles: "Vehicles", routes: "Routes", assignments: "Student Assignments", attendance: "Attendance" };
+const TAB_LABEL: Record<Tab, string> = { vehicles: "Vehicles", routes: "Routes", fees: "Bus fees", assignments: "Student Assignments", attendance: "Attendance" };
 
 type VehicleWithRoutes = Prisma.TransportVehicleGetPayload<{ include: { routes: { include: { assignments: true } } } }>;
 type RouteWithDetail = Prisma.TransportRouteGetPayload<{ include: { vehicle: true; assignments: true; stops: true } }>;
@@ -38,10 +40,12 @@ export default async function TransportPage({
   const params = await searchParams;
   const tab: Tab = TABS.includes(params.tab as Tab) ? (params.tab as Tab) : "vehicles";
 
-  const [vehiclesRaw, routesRaw] = await Promise.all([
+  const [vehiclesRaw, routesRaw, currentYear] = await Promise.all([
     sdb.transportVehicle.findMany({ include: { routes: { include: { assignments: true } } }, orderBy: { vehicleNo: "asc" } }),
     sdb.transportRoute.findMany({ include: { vehicle: true, assignments: true, stops: { orderBy: { sequence: "asc" } } }, orderBy: { name: "asc" } }),
+    sdb.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } }),
   ]);
+  const busFeeTerms = currentYear ? await getBusFeeTerms(sdb, currentYear.id) : [];
 
   const totalCommuting = routesRaw.reduce((s, r) => s + r.assignments.length, 0);
   const activeVehicleCount = vehiclesRaw.filter((v) => v.isActive).length;
@@ -89,10 +93,23 @@ export default async function TransportPage({
         ))}
       </div>
 
+      {totalCommuting > 0 && busFeeTerms.length === 0 && (
+        <div role="alert" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--warn)" }}>
+          Bus fees aren&apos;t being billed yet, because no bus fee terms are set.{" "}
+          {tab !== "fees" && (
+            <Link href="/app/transport?tab=fees" style={{ color: "var(--marigold-deep)" }}>
+              Set them in Bus fees
+            </Link>
+          )}
+        </div>
+      )}
+
       {tab === "vehicles" ? (
         <VehiclesTab vehicles={vehiclesRaw} />
       ) : tab === "routes" ? (
         <RoutesTab routes={routesRaw} vehicles={vehiclesRaw} selectedId={params.route} canEdit={canEdit} />
+      ) : tab === "fees" ? (
+        <BusFeesPanel savedTerms={busFeeTerms} stops={routesRaw.flatMap((r) => r.stops.map((s) => ({ id: s.id, name: `${r.name} · ${s.stopName}`, fee: s.feeAmount != null ? Number(s.feeAmount) : null, riders: r.assignments.filter((a) => a.stopId === s.id).length })))} canEdit={canEdit} />
       ) : tab === "assignments" ? (
         await AssignmentsTab({ vehicles: vehiclesRaw, routes: routesRaw, sdb, canEdit })
       ) : (
@@ -206,13 +223,13 @@ function RoutesTab({
               </div>
             )}
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, flex: 1, overflowY: "auto" }}>
-              <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>Stop list · pickup times</div>
+              <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>Stops · pickup time and bus fee</div>
               {selected.stops.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 12 }}>No stops added yet.</div>}
               {selected.stops.map((stop) => (
                 <StopRow
                   key={stop.id}
                   canEdit={canEdit}
-                  stop={{ id: stop.id, stopName: stop.stopName, pickupTime: stop.pickupTime ? stop.pickupTime.toISOString().slice(11, 16) : "" }}
+                  stop={{ id: stop.id, stopName: stop.stopName, pickupTime: stop.pickupTime ? stop.pickupTime.toISOString().slice(11, 16) : "", feeAmount: stop.feeAmount != null ? Number(stop.feeAmount) : null }}
                   timeLabel={stop.pickupTime ? formatIST(stop.pickupTime, { hour: "2-digit", minute: "2-digit", hour12: true }, { clock: true }) : null}
                 />
               ))}
@@ -224,7 +241,7 @@ function RoutesTab({
             </div>
             {canEdit && (
               <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-                <RouteDetailForm key={selected.id} routeId={selected.id} vehicleId={selected.vehicleId} feeAmount={selected.feeAmount ? Number(selected.feeAmount) : null} tripNumber={selected.tripNumber} vehicles={vehicles.map((v) => ({ id: v.id, vehicleNo: v.vehicleNo }))} />
+                <RouteDetailForm key={selected.id} routeId={selected.id} vehicleId={selected.vehicleId} tripNumber={selected.tripNumber} vehicles={vehicles.map((v) => ({ id: v.id, vehicleNo: v.vehicleNo }))} />
               </div>
             )}
           </>
