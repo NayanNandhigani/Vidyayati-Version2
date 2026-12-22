@@ -1,36 +1,9 @@
 "use client";
 
-import { toast } from "@/components/Toaster";
 import { friendlyError } from "@/lib/friendly-error";
 import { useState, useTransition } from "react";
-import { updateLibraryFineSettings, issueBookByAccession, returnBookByAccession } from "./depth-actions";
+import { issueBookByAccession, returnBookByAccession } from "./depth-actions";
 import { unwrap } from "@/lib/unwrap";
-
-export function LibraryFineSettings({ ratePerDay, graceDays }: { ratePerDay: number | null; graceDays: number | null }) {
-  const [, startTransition] = useTransition();
-  const [rate, setRate] = useState(ratePerDay?.toString() ?? "");
-  const [grace, setGrace] = useState(graceDays?.toString() ?? "");
-
-  function save() {
-    startTransition(async () => {
-      try {
-        unwrap(await updateLibraryFineSettings(rate ? Number(rate) : null, grace ? Number(grace) : null));
-      } catch (e) {
-        toast.error(friendlyError(e));
-      }
-    });
-  }
-
-  return (
-    <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "var(--muted)" }}>
-      Fine ₹
-      <input className="in" type="number" min={0} value={rate} onChange={(e) => setRate(e.target.value)} onBlur={save} style={{ width: 50, fontSize: 11.5, padding: "3px 6px" }} />
-      /day after
-      <input className="in" type="number" min={0} value={grace} onChange={(e) => setGrace(e.target.value)} onBlur={save} style={{ width: 40, fontSize: 11.5, padding: "3px 6px" }} />
-      grace days
-    </label>
-  );
-}
 
 export function ScanCirculation({ students }: { students: { id: string; name: string }[] }) {
   const [pending, startTransition] = useTransition();
@@ -58,8 +31,8 @@ export function ScanCirculation({ students }: { students: { id: string; name: st
     setMsg(null);
     startTransition(async () => {
       try {
-        const res = unwrap(await returnBookByAccession(returnAcc.trim()));
-        setMsg({ text: res.fine > 0 ? `Returned "${returnAcc.trim()}" — fine ₹${res.fine} charged.` : `Returned "${returnAcc.trim()}", no fine.`, ok: true });
+        unwrap(await returnBookByAccession(returnAcc.trim()));
+        setMsg({ text: `Returned "${returnAcc.trim()}".`, ok: true });
         setReturnAcc("");
       } catch (e) {
         setMsg({ text: friendlyError(e, "Could not return."), ok: false });

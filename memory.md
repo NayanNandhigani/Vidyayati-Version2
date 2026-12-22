@@ -930,3 +930,8 @@ Nayan approved the menu mockup ("go with this menu").
   Staff home is built from the person's accesses. Reminders, notes and the
   school-wide charts stay on the admin's home only, below the daily list.
 - No database changes. Builds on PR 22 (fees) and PR 23 (staff access).
+
+## 2026-12-22 — Library: automatic overdue-book fine removed
+- Nayan: no automatic fines anywhere; a school adds a fine by hand with Fees → Add fee.
+- Returning a book never charges anything now. Overdue books are still marked overdue.
+- Unused but kept: `schools.library_fine_rate_per_day`, `library_fine_grace_days`, and `library_circulation.fine_amount` with any past fines. "Library fine" entries already in Accounts stay. The feature key `library.barcodesAndFines` keeps its name because schools' settings are stored under it; it now covers barcodes only.

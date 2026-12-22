@@ -1,15 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
-import { getScopedDb, scopedCreateData } from "@/lib/tenant-db";
+import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { requireFeature } from "@/lib/feature-flags";
-import { studentName } from "@/lib/format";
-import { computeLibraryFine } from "@/lib/library";
-import { issueBook } from "./actions";
-import { UserError, requireMoney, runAction } from "@/lib/action-result";
+import { issueBook, returnBook } from "./actions";
+import { UserError, runAction } from "@/lib/action-result";
 
 async function schoolId() {
   const session = await auth();
@@ -34,52 +30,7 @@ export async function issueBookByAccession(studentId: string, accessionNo: strin
   }, "issueBookByAccession");
 }
 
-/**
- * Depth version of `returnBook` — computes an overdue fine from the
- * school's configured rate/grace-days and, when non-zero, posts it as an
- * AccountsTransaction (source AUTO_LIBRARY_FINE), same auto-posting pattern
- * as AUTO_FEES/AUTO_PAYROLL. The plain `returnBook` in actions.ts is
- * completely untouched — a school without this feature keeps today's exact
- * behavior (no fine ever computed or charged).
- */
-export async function returnBookWithFine(circulationId: string) {
-  await requireModuleAccess("Library", "EDIT");
-  const sid = await schoolId();
-  await requireFeature(sid, "library.barcodesAndFines");
-  const sdb = await getScopedDb();
-
-  const circ = await sdb.libraryCirculation.findUniqueOrThrow({ where: { id: circulationId }, include: { book: true, student: true } });
-  const school = await sdb.school.findUniqueOrThrow({ where: { id: sid }, select: { libraryFineRatePerDay: true, libraryFineGraceDays: true } });
-
-  const returnDate = new Date();
-  const fine = computeLibraryFine(circ.dueDate, returnDate, school.libraryFineRatePerDay ? Number(school.libraryFineRatePerDay) : null, school.libraryFineGraceDays);
-
-  const ops: Prisma.PrismaPromise<unknown>[] = [
-    sdb.libraryCirculation.update({ where: { id: circulationId }, data: { status: "RETURNED", returnDate, fineAmount: fine > 0 ? fine : null } }),
-    sdb.libraryBook.update({ where: { id: circ.bookId }, data: { copiesAvailable: { increment: 1 } } }),
-  ];
-  if (fine > 0) {
-    ops.push(
-      sdb.accountsTransaction.create({
-        data: scopedCreateData<Prisma.AccountsTransactionUncheckedCreateInput>({
-          date: returnDate,
-          description: `Library fine — ${circ.book.title} (${studentName(circ.student)})`,
-          category: "Library fine",
-          source: "AUTO_LIBRARY_FINE",
-          type: "INCOME",
-          amount: fine,
-        }),
-      })
-    );
-  }
-  await sdb.$transaction(ops);
-
-  revalidatePath("/app/library");
-  revalidatePath("/app/accounts");
-  return { fine };
-}
-
-/** Scan-style return: resolve the accession no. to its single active loan, then return it (with fine calc). */
+/** Scan-style return: resolve the accession no. to its single active loan, then return it. */
 export async function returnBookByAccession(accessionNo: string) {
   return runAction(async () => {
     await requireModuleAccess("Library", "EDIT");
@@ -93,7 +44,7 @@ export async function returnBookByAccession(accessionNo: string) {
     if (circs.length === 0) throw new UserError(`"${book.title}" has no active loan to return.`);
     if (circs.length > 1) throw new UserError(`"${book.title}" has multiple active loans — return manually from the list below.`);
 
-    return returnBookWithFine(circs[0].id);
+    await returnBook(circs[0].id);
   }, "returnBookByAccession");
 }
 
@@ -115,17 +66,4 @@ export async function lookupIsbn(isbn: string): Promise<{ title?: string; author
   } catch {
     return { error: "Couldn't reach the lookup service — enter details manually." };
   }
-}
-
-export async function updateLibraryFineSettings(ratePerDay: number | null, graceDays: number | null) {
-  return runAction(async () => {
-    await requireModuleAccess("Library", "EDIT");
-    const sid = await schoolId();
-    await requireFeature(sid, "library.barcodesAndFines");
-    requireMoney(ratePerDay, "Fine per day");
-    if (graceDays != null && (!Number.isInteger(graceDays) || graceDays < 0)) throw new UserError("Grace days must be a whole number of 0 or more.");
-    const sdb = await getScopedDb();
-    await sdb.school.update({ where: { id: sid }, data: { libraryFineRatePerDay: ratePerDay, libraryFineGraceDays: graceDays } });
-    revalidatePath("/app/library");
-  }, "updateLibraryFineSettings");
 }

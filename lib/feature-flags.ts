@@ -134,8 +134,8 @@ export const FEATURE_REGISTRY = {
   },
   "library.barcodesAndFines": {
     module: "Library",
-    label: "Barcode/QR tagging & fine collection",
-    description: "Printable barcode/QR per book for scan-based issue/return, and a configurable per-day fine actually charged (not just tracked).",
+    label: "Barcode/QR tagging",
+    description: "Printable barcode/QR per book for scan-based issue and return.",
   },
   "library.isbnLookup": {
     module: "Library",

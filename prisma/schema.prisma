@@ -120,9 +120,9 @@ model School {
   esiPercent                      Decimal? @map("esi_percent") @db.Decimal(5, 2)
   ptFixedAmount                   Decimal? @map("pt_fixed_amount") @db.Decimal(10, 2) // Professional Tax is normally a state-defined slab, not a %; modeled here as one flat per-month amount
   tdsPercent                      Decimal? @map("tds_percent") @db.Decimal(5, 2)
-  libraryFineRatePerDay           Decimal? @map("library_fine_rate_per_day") @db.Decimal(10, 2) // flat fine per day overdue, computed at return time and posted to AccountsTransaction — see requireFeature("library.barcodesAndFines")
+  libraryFineRatePerDay           Decimal? @map("library_fine_rate_per_day") @db.Decimal(10, 2) // unused since 2026-12-22: there are no automatic fines
   weeklyOffs                      Json?    @map("weekly_offs") // days off every week: ["0-1", "6-2"] = 1st Sunday, 2nd Saturday (weekday-week of month); null = not set yet, every Sunday off (lib/holidays.ts)
-  libraryFineGraceDays            Int?     @map("library_fine_grace_days") // days past due before the fine starts accruing
+  libraryFineGraceDays            Int?     @map("library_fine_grace_days") // unused, see libraryFineRatePerDay
   udiseCode                       String?  @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education)
   affiliationBoard                String?  @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula
   affiliationNumber               String?  @map("affiliation_number")
@@ -2950,7 +2950,7 @@ model LibraryCirculation {
   dueDate    DateTime          @map("due_date")
   returnDate DateTime?         @map("return_date")
   status     CirculationStatus @default(ISSUED)
-  fineAmount Decimal?          @map("fine_amount") @db.Decimal(10, 2) // computed once, at return time, from School.libraryFineRatePerDay/libraryFineGraceDays — null when not overdue or feature off
+  fineAmount Decimal?          @map("fine_amount") @db.Decimal(10, 2) // only on books returned before 2026-12-22, when automatic fines were removed
 
   @@index([schoolId])
   @@index([bookId])
