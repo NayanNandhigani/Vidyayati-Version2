@@ -625,6 +625,37 @@ just signed in (`lib/home-for-role.ts`, same SUPER_ADMIN / PLATFORM_STAFF
 split as middleware.ts) and returns it to `LoginForm`, which does a full
 page load so the portal renders with the new session cookie only.
 
+## 2026-12-13 — Project rules doc; ops fixes; transport fees, trips, leavers (PR #6)
+
+New `docs/PROJECT-RULES.md`: the current roles, shipping, database,
+access and business rules in one place. Keep it current; log changes here.
+
+Ops fixes (V1 ops review):
+- CI runs `npm test`.
+- `vercel-build` is now `prisma generate && next build && migrate.sh`:
+  migrations only run once the build has succeeded.
+- Super Admin module toggles use one shared list (`lib/school-modules.ts`).
+  Hostel was shown but rejected as "Unknown module"; Inventory was missing.
+- Transport: rename/delete routes, edit/delete stops (refused while
+  students are assigned or a route has attendance history).
+- Transport/hostel assign and unassign refresh the student's unpaid
+  instalments (`refreshInstalmentsForStudent` in lib/fee-instalments.ts).
+
+Nayan's decisions, built in the same PR:
+- Route fee is billed per term of the grade's Transport plan (falls back
+  to the plan amount when a route has no fee). Changing a route fee
+  refreshes its riders' unpaid instalments.
+- `transport_routes.trip_number` (migration
+  `20261213010000_transport_route_trip`, additive, default 1). Seats are
+  shared by routes on the same vehicle and trip (`lib/transport.ts`).
+- Leavers with unpaid fees stay on the Fees page, tagged "Left".
+
+Security fixes are in a separate PR (#7: server-action permission checks,
+random one-time passwords, sign-in lockout after 5 failures, sessions
+re-checked for blocked schools/deactivated users, security headers,
+package updates; migration `20261213000000_login_lockout`). Its migration
+is ordered before this PR's, so they can merge in either order.
+
 ## 2026-12-14 — "Record payment" crashed on a wiped database
 
 Bug: Super Admin > Schools > (school) > Billing & payments > Record payment

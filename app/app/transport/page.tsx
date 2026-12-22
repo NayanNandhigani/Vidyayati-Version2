@@ -8,6 +8,9 @@ import { studentName } from "@/lib/format";
 import { hasFeature } from "@/lib/feature-flags";
 import AddStopForm from "./AddStopForm";
 import RouteDetailForm from "./RouteDetailForm";
+import StopRow from "./StopRow";
+import { busiestTripLoad, seatsUsedOnTrip, type RouteSeats } from "@/lib/transport";
+import RouteNameControls from "./RouteNameControls";
 import { VehicleColumnCard, type VehicleColumn } from "./AssignmentsPanel";
 import { AttendanceRosterPanel } from "./AttendancePanel";
 
@@ -42,9 +45,11 @@ export default async function TransportPage({
 
   const totalCommuting = routesRaw.reduce((s, r) => s + r.assignments.length, 0);
   const activeVehicleCount = vehiclesRaw.filter((v) => v.isActive).length;
+  const routeSeats: RouteSeats[] = routesRaw.map((r) => ({ vehicleId: r.vehicleId, tripNumber: r.tripNumber, riders: r.assignments.length }));
   const utilisableVehicles = vehiclesRaw.filter((v) => v.capacity);
+  // Each vehicle counts by its busiest trip (routes on different trips each get full seats).
   const avgUtilisation = utilisableVehicles.length
-    ? Math.round((utilisableVehicles.reduce((s, v) => s + v.routes.reduce((rs, r) => rs + r.assignments.length, 0) / v.capacity!, 0) / utilisableVehicles.length) * 100)
+    ? Math.round((utilisableVehicles.reduce((s, v) => s + busiestTripLoad(routeSeats, v.id) / v.capacity!, 0) / utilisableVehicles.length) * 100)
     : 0;
 
   return (
@@ -147,6 +152,10 @@ function RoutesTab({
   canEdit: boolean;
 }) {
   const selected = routes.find((r) => r.id === selectedId) ?? routes[0];
+  const seats: RouteSeats[] = routes.map((r) => ({ vehicleId: r.vehicleId, tripNumber: r.tripNumber, riders: r.assignments.length }));
+  // Seats taken on this route's vehicle and trip, across every route sharing that trip.
+  const tripLoad = (r: RouteWithDetail) => (r.vehicleId ? seatsUsedOnTrip(seats, r.vehicleId, r.tripNumber) : r.assignments.length);
+  const selectedLoad = selected ? tripLoad(selected) : 0;
 
   return (
     <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1.7fr 1fr", gap: 16, flex: 1, minHeight: 0 }}>
@@ -164,11 +173,13 @@ function RoutesTab({
             return (
               <Link key={r.id} href={`/app/transport?tab=routes&route=${r.id}`} className="m-row" style={{ display: "grid", gridTemplateColumns: "1.8fr 1.3fr 0.9fr 0.9fr", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid var(--line)", fontSize: 13, background: isSelected ? "var(--marigold-tint)" : "transparent", textDecoration: "none", color: "inherit" }}>
                 <div style={{ fontWeight: isSelected ? 700 : 600 }}>{r.name}</div>
-                <div className="mono" style={{ color: "var(--muted)" }}>{r.vehicle?.vehicleNo ?? "—"}</div>
+                <div className="mono" style={{ color: "var(--muted)" }}>
+                  {r.vehicle ? `${r.vehicle.vehicleNo} · Trip ${r.tripNumber}` : "—"}
+                </div>
                 <div className="mono">{r.stops.length}</div>
-                <div className="mono" style={{ fontWeight: 600 }}>
+                <div className="mono" style={{ fontWeight: 600 }} title={r.vehicle?.capacity ? `${tripLoad(r)} of ${r.vehicle.capacity} seats used on this trip` : undefined}>
                   {r.assignments.length}
-                  {r.vehicle?.capacity ? `/${r.vehicle.capacity}` : ""}
+                  {r.vehicle?.capacity ? ` (${tripLoad(r)}/${r.vehicle.capacity})` : ""}
                 </div>
               </Link>
             );
@@ -180,35 +191,30 @@ function RoutesTab({
         {selected ? (
           <>
             <div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>{selected.name}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{selected.name}</div>
+                {canEdit && <RouteNameControls key={selected.id} routeId={selected.id} name={selected.name} />}
+              </div>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                {selected.vehicle?.vehicleNo ?? "No vehicle assigned"} · {selected.assignments.length}
-                {selected.vehicle?.capacity ? ` of ${selected.vehicle.capacity}` : ""} seats
+                {selected.vehicle ? `${selected.vehicle.vehicleNo} · Trip ${selected.tripNumber}` : "No vehicle assigned"} · {selected.assignments.length} on this route
+                {selected.vehicle?.capacity ? ` · ${selectedLoad} of ${selected.vehicle.capacity} seats used on this trip` : ""}
               </div>
             </div>
             {selected.vehicle?.capacity && (
               <div style={{ height: 9, borderRadius: 5, background: "var(--marigold-tint)" }}>
-                <div style={{ height: "100%", width: `${Math.min(100, (selected.assignments.length / selected.vehicle.capacity) * 100)}%`, borderRadius: 5, background: "var(--marigold)" }} />
+                <div style={{ height: "100%", width: `${Math.min(100, (selectedLoad / selected.vehicle.capacity) * 100)}%`, borderRadius: 5, background: "var(--marigold)" }} />
               </div>
             )}
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, flex: 1, overflowY: "auto" }}>
               <div style={{ fontSize: 11.5, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>Stop list · pickup times</div>
               {selected.stops.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 12 }}>No stops added yet.</div>}
               {selected.stops.map((stop) => (
-                <div key={stop.id} style={{ display: "flex", gap: 12 }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                    <div style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--marigold)", flex: "none" }} />
-                    <div style={{ width: 1.5, flex: 1, background: "var(--line)", minHeight: 20 }} />
-                  </div>
-                  <div style={{ paddingBottom: 16 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{stop.stopName}</div>
-                    {stop.pickupTime && (
-                      <div className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
-                        {formatIST(stop.pickupTime, { hour: "2-digit", minute: "2-digit", hour12: true }, { clock: true })}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <StopRow
+                  key={stop.id}
+                  canEdit={canEdit}
+                  stop={{ id: stop.id, stopName: stop.stopName, pickupTime: stop.pickupTime ? stop.pickupTime.toISOString().slice(11, 16) : "" }}
+                  timeLabel={stop.pickupTime ? formatIST(stop.pickupTime, { hour: "2-digit", minute: "2-digit", hour12: true }, { clock: true }) : null}
+                />
               ))}
               {canEdit && (
                 <div style={{ marginTop: 8 }}>
@@ -218,7 +224,7 @@ function RoutesTab({
             </div>
             {canEdit && (
               <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-                <RouteDetailForm routeId={selected.id} vehicleId={selected.vehicleId} feeAmount={selected.feeAmount ? Number(selected.feeAmount) : null} vehicles={vehicles.map((v) => ({ id: v.id, vehicleNo: v.vehicleNo }))} />
+                <RouteDetailForm key={selected.id} routeId={selected.id} vehicleId={selected.vehicleId} feeAmount={selected.feeAmount ? Number(selected.feeAmount) : null} tripNumber={selected.tripNumber} vehicles={vehicles.map((v) => ({ id: v.id, vehicleNo: v.vehicleNo }))} />
               </div>
             )}
           </>
@@ -255,9 +261,10 @@ async function AssignmentsTab({
       vehicleLabel: v.vehicleNo,
       routes: routes
         .filter((r) => r.vehicleId === v.id)
+        .sort((a, b) => a.tripNumber - b.tripNumber || a.name.localeCompare(b.name))
         .map((r) => ({
           id: r.id,
-          name: r.name,
+          name: `${r.name} · Trip ${r.tripNumber}`,
           stops: r.stops.map((s) => ({ id: s.id, stopName: s.stopName })),
           students: assignments
             .filter((a) => a.routeId === r.id)

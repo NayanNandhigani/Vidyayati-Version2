@@ -5,6 +5,10 @@ system is. `Architecture.md` is the companion "how it's built" document —
 when the two disagree on a product decision, this file wins and
 `Architecture.md` should be updated to match.
 
+**Project rules** (roles, the `NAYAN CONFIRM` production gate, separate
+preview/production databases, access rules and decided business rules)
+live in `docs/PROJECT-RULES.md`. Read it before changing anything.
+
 ## What this is
 
 Vidyayati is a multi-tenant school & kindergarten management SaaS for the

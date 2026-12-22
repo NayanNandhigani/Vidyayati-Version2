@@ -138,7 +138,10 @@ function InstalmentPlanEditor({ grade, initialPlan }: { grade: string; initialPl
           <option value="__new__">+ New head…</option>
         </select>
         {(head === "Transport" || head === "Hostel") && (
-          <span style={{ fontSize: 10.5, color: "var(--faint)" }}>Only billed to students with a {head.toLowerCase()} assignment.</span>
+          <span style={{ fontSize: 10.5, color: "var(--faint)" }}>
+            Only billed to students with a {head.toLowerCase()} assignment.
+            {head === "Transport" && " Each term bills the student's route fee; the amount here is used only when a route has no fee set."}
+          </span>
         )}
       </div>
 
