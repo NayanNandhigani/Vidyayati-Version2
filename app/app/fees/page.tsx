@@ -121,7 +121,7 @@ function FeesEmptyState() {
       </div>
       <div className="card" style={{ padding: 28, maxWidth: 620 }}>
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>No academic year is active yet</div>
-        <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>Set the current academic year in Settings first, then set each class&apos;s fee in Academic Management → Fee Structure.</p>
+        <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>Set the current academic year in Settings first, then set each class&apos;s fee in Fees → Fee Structure.</p>
         <Link href="/app/settings" style={{ display: "inline-block", background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
           Go to Settings
         </Link>

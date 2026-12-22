@@ -150,7 +150,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 14, height: "var(--page-h)", boxSizing: "border-box", overflowY: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div className="disp" style={{ fontSize: 21 }}>
-          Exams {currentYear && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {currentYear.label}</span>}
+          {isSchoolAdmin ? "Exams and Results" : "Marks"} {currentYear && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {currentYear.label}</span>}
         </div>
         {canEdit && tab === "schedule" && (
           <Link href="/app/exams/new" style={{ background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
@@ -354,7 +354,7 @@ async function ParentExamsView() {
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18 }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Exam Results
+        Results
       </div>
       {students.length === 0 && <div style={{ color: "var(--muted)" }}>No students linked to your account.</div>}
       {resultsByStudent.map(({ student: s, results }) => (

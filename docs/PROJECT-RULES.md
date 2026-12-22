@@ -80,5 +80,8 @@ improve how it's built without damaging it.
 | Leavers' fees | **Students who leave (Transferred-out, Inactive, Alumni) and still owe fees stay in the fee records**: listed on the Fees page tagged "Left", counted in totals and CSV exports. | 2026-12-13 |
 | Fee updates | Assigning/unassigning transport, or changing a stop's fee, refreshes that student's unpaid instalments. Paid instalments are never changed. | 2026-12-13 |
 
+| Menu | **Each kind of user has their own short menu** (`components/sidebar-config.ts`): School Admin, staff, parents. Daily work first, setup last. Staff see only the modules the Super Admin granted. New pages go inside an existing item where possible. | 2026-12-22 |
+| Home pages | **Whole-school figures, fees collected and cash flow show on the School Admin's home only.** Staff home shows their own classes or fee collection, and the fee collection there never shows a student's name. | 2026-12-22 |
+
 Still open (ask Nayan before building): whether a student marked
 Transferred/Inactive should be taken off their bus automatically.

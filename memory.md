@@ -910,3 +910,23 @@ The School Admin's "Access & Permissions" tab is removed.
 - Kept only Shift start (attendance uses it to mark late check-ins); it moved into Employment, set by the School Admin.
 - Removed from the form: blood group, marital status, nationality, alternate mobile, reporting manager, work location, driving licence, qualifications, specialization, teaching certification, years of experience, previous employer/designation, pay grade, bank name, PF, ESI. None was read anywhere else in the app.
 - Database columns were NOT dropped (additive-only rule); old saved values stay untouched and are no longer shown or edited.
+
+## 2026-12-22 — Simpler menu and a home page for each kind of user
+
+Nayan approved the menu mockup ("go with this menu").
+
+- `components/sidebar-config.ts` holds one menu per role. `menuFor()`
+  filters it by the school's switched-off modules and a staff member's
+  granted accesses. An item can hold several pages, shown as tabs above the
+  page: Fees (Student fees, Fee Structure), Students (Students,
+  Certificates), Notices and Events, School Setup (Academic Management,
+  Settings). Parents get the rarely used pages under More (`/app/more`).
+- No page was removed and no address changed. Fee Structure moved from
+  Academic Management to Fees. Pages took the menu's names: Staff
+  (Employees), Income and Expenses (Accounts), Notices (Communication).
+- The activity log keeps the old module names (`moduleLabelForPath`), so
+  Super Admin usage reports stay continuous.
+- Home (`/app/dashboard`) is `AdminHome`, `StaffHome` or `ParentHome`.
+  Staff home is built from the person's accesses. Reminders, notes and the
+  school-wide charts stay on the admin's home only, below the daily list.
+- No database changes. Builds on PR 22 (fees) and PR 23 (staff access).

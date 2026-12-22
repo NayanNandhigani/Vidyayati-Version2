@@ -11,7 +11,6 @@ import PromoteStudentsPanel from "./PromoteStudentsPanel";
 const PANELS = [
   { key: "classes", label: "Classes & Sections" },
   { key: "subjects", label: "Subjects" },
-  { key: "fees", label: "Fee Structure" },
   { key: "promote", label: "Promote Students" },
 ];
 
@@ -20,7 +19,9 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
   if (session!.user.role !== "SCHOOL_ADMIN") redirect("/app/dashboard");
 
   const params = await searchParams;
-  const panel = PANELS.some((p) => p.key === params.panel) ? params.panel! : "classes";
+  // Fee Structure is opened from the Fees menu item, so it isn't in the list on the left.
+  const isFees = params.panel === "fees";
+  const panel = isFees || PANELS.some((p) => p.key === params.panel) ? params.panel! : "classes";
   const sdb = await getScopedDb();
 
   const currentYear = await sdb.academicYear.findFirst({ where: { isCurrent: true } });
@@ -33,11 +34,11 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
   return (
     <div style={{ padding: "26px 34px", display: "flex", flexDirection: "column", gap: 18, height: "var(--page-h)", boxSizing: "border-box" }}>
       <div className="disp" style={{ fontSize: 21 }}>
-        Academic Management
+        {isFees ? "Fees" : "Academic Management"}
       </div>
 
       <div className="settings-layout" style={{ display: "flex", gap: 20, flex: 1, minHeight: 0 }}>
-        <div className="card settings-nav" style={{ width: 196, flex: "none", padding: 10, display: "flex", flexDirection: "column", gap: 2, height: "fit-content" }}>
+        {!isFees && <div className="card settings-nav" style={{ width: 196, flex: "none", padding: 10, display: "flex", flexDirection: "column", gap: 2, height: "fit-content" }}>
           {PANELS.map((p) => (
             <Link
               key={p.key}
@@ -55,7 +56,7 @@ export default async function InstitutePage({ searchParams }: { searchParams: Pr
               {p.label}
             </Link>
           ))}
-        </div>
+        </div>}
 
         {!currentYear ? (
           <div className="card" style={{ flex: 1, padding: 26, display: "flex", alignItems: "center", justifyContent: "center" }}>

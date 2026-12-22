@@ -4,7 +4,6 @@ import { todayIST, formatIST } from "@/lib/ist";
 import { friendlyError } from "@/lib/friendly-error";
 import { toast } from "@/components/Toaster";
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { addReminder, removeReminder, addNote, removeNote } from "./actions";
 import { unwrap } from "@/lib/unwrap";
 
@@ -94,108 +93,6 @@ export function RemindersPanel({ reminders }: { reminders: Reminder[] }) {
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------ Staff availability
-
-type StaffStatus = { id: string; name: string; status: "PRESENT" | "ABSENT" | "HALF_DAY" | null };
-
-export function StaffAvailabilityTile({ label, staff, color, holiday }: { label: string; staff: StaffStatus[]; color?: string; holiday?: string | null }) {
-  const [open, setOpen] = useState(false);
-  const present = staff.filter((s) => s.status === "PRESENT").length;
-  const total = staff.length;
-
-  return (
-    <>
-      <div className="card" onClick={() => setOpen(true)} style={{ padding: "15px 17px", cursor: "pointer" }}>
-        <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 7 }}>{label}</div>
-        <div className="mono" style={{ fontSize: 23, fontWeight: 600, color: color ?? "var(--teal)" }}>
-          {holiday ? (
-            <span style={{ fontSize: 15, color: "var(--critical)", overflowWrap: "anywhere" }}>{holiday === "Weekly off" ? holiday : `🎉 ${holiday}`}</span>
-          ) : (
-            <>
-              {present}
-              <span style={{ fontSize: 13, color: "var(--faint)", fontWeight: 500 }}> / {total}</span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {open && (
-        <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.35)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} className="card" style={{ width: 420, maxHeight: "70vh", padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontSize: 14.5, fontWeight: 700 }}>{label}</div>
-              <span onClick={() => setOpen(false)} style={{ cursor: "pointer", fontSize: 16, color: "var(--muted)" }}>
-                ×
-              </span>
-            </div>
-            <div style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-              {staff.length === 0 && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>No staff in this category yet.</div>}
-              {staff.map((s) => {
-                const style =
-                  s.status === "PRESENT"
-                    ? { bg: "var(--good-tint)", fg: "var(--good)", label: "Present" }
-                    : s.status === "ABSENT"
-                      ? { bg: "var(--critical-tint)", fg: "var(--critical)", label: "Absent" }
-                      : s.status === "HALF_DAY"
-                        ? { bg: "var(--warn-tint)", fg: "var(--warn)", label: "Half day" }
-                        : { bg: "var(--line)", fg: "var(--muted)", label: "Not marked" };
-                return (
-                  <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: "var(--paper)", borderRadius: 7, fontSize: 12.5 }}>
-                    <span>{s.name}</span>
-                    <span className="pill" style={{ background: style.bg, color: style.fg }}>
-                      {style.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------- Pending approvals
-
-type ApprovalItem = { label: string; count: number; href: string };
-
-export function PendingApprovalsPanel({ items }: { items: ApprovalItem[] }) {
-  const total = items.reduce((s, i) => s + i.count, 0);
-
-  return (
-    <div className="card" style={{ padding: 20, display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <BlockHead
-        title="Pending approvals"
-        action={
-          total > 0 ? (
-            <span className="pill" style={{ background: "var(--warn-tint)", color: "var(--warn)" }}>
-              {total} pending
-            </span>
-          ) : (
-            <span className="pill" style={{ background: "var(--good-tint)", color: "var(--good)" }}>
-              All caught up
-            </span>
-          )
-        }
-      />
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, minHeight: 0 }}>
-        {total === 0 && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing needs your approval right now.</div>}
-        {items
-          .filter((i) => i.count > 0)
-          .map((i) => (
-            <Link key={i.label} href={i.href} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "var(--ink)", textDecoration: "none", padding: "8px 9px", background: "var(--paper)", borderRadius: 7 }}>
-              <span>{i.label}</span>
-              <span className="mono" style={{ fontWeight: 700, color: "var(--marigold-deep)" }}>
-                {i.count} →
-              </span>
-            </Link>
-          ))}
       </div>
     </div>
   );
