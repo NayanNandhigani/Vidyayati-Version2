@@ -6,7 +6,9 @@ import { RemindersPanel, StaffAvailabilityTile, PendingApprovalsPanel, NotesPane
 import { AttendanceByClassChart, ResultsByClassChart, CashFlowChart } from "./DashboardCharts";
 import { classAveragePercent, subjectAveragePercent, type MarkCell } from "@/lib/exam-rules";
 import { ACTIVE_STAFF_WHERE } from "@/lib/staff";
-import { greetingIST, todayIST, todayISTDate } from "@/lib/ist";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { dayStatus } from "@/lib/holidays";
+import { dateOnlyString, greetingIST, todayIST, todayISTDate } from "@/lib/ist";
 
 function StatTile({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
@@ -17,6 +19,10 @@ function StatTile({ label, value, color }: { label: string; value: React.ReactNo
       </div>
     </div>
   );
+}
+
+function HolidayValue({ name }: { name: string }) {
+  return <span style={{ fontSize: 15, color: "var(--critical)", overflowWrap: "anywhere" }}>{name === "Weekly off" ? name : `🎉 ${name}`}</span>;
 }
 
 export default async function DashboardPage() {
@@ -74,6 +80,8 @@ async function AdminStaffDashboard() {
     reminderRows,
     noteRows,
     classes,
+    calendar,
+    studentsByClass,
   ] = await Promise.all([
     sdb.student.count({ where: { status: "ACTIVE" } }),
     sdb.attendance.findMany({ where: { date: today } }),
@@ -85,6 +93,8 @@ async function AdminStaffDashboard() {
     sdb.dashboardReminder.findMany({ orderBy: [{ remindAt: "asc" }, { createdAt: "desc" }] }),
     sdb.dashboardNote.findMany({ orderBy: { createdAt: "desc" } }),
     sdb.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] }),
+    loadSchoolCalendar(sdb, session!.user.schoolId!),
+    sdb.student.groupBy({ by: ["classId"], where: { status: "ACTIVE" }, _count: true }),
   ]);
 
   // Vehicles with any compliance date already expired, or expiring within
@@ -103,7 +113,15 @@ async function AdminStaffDashboard() {
     },
   });
 
-  const attendancePresent = todaysAttendance.filter((a) => a.status === "PRESENT").length;
+  // On a holiday the tiles say so; a holiday for some classes leaves those classes out.
+  const closedToday = new Map(classes.map((c) => [c.id, dayStatus(calendar, todayStr, { group: "students", classId: c.id })]));
+  const isClosedToday = (classId: string | null) => closedToday.get(classId ?? "")?.closed ?? false;
+  const attendancePresent = todaysAttendance.filter((a) => a.status === "PRESENT" && !isClosedToday(a.classId)).length;
+  const studentsExpected = totalStudents - studentsByClass.reduce((n, g) => n + (isClosedToday(g.classId) ? g._count : 0), 0);
+  const firstClosed = [...closedToday.values()][0];
+  const studentsHoliday = firstClosed?.closed && [...closedToday.values()].every((s) => s.closed) ? firstClosed.name : null;
+  const staffToday = dayStatus(calendar, todayStr, { group: "staff" });
+  const staffHoliday = staffToday.closed ? staffToday.name : null;
   const feesToday = Number(feesTodayAgg._sum.amount ?? 0);
 
   const staffStatusById = new Map(staffAttendanceToday.map((a) => [a.staffId, a.status]));
@@ -174,8 +192,8 @@ async function AdminStaffDashboard() {
   const earliestAttendanceWindow = weekAgo < monthStart ? weekAgo : monthStart;
   const attendanceRecords = await sdb.attendance.findMany({
     where: { status: "PRESENT", date: { gte: earliestAttendanceWindow } },
-    select: { date: true, student: { select: { classId: true } } },
-  });
+    select: { date: true, classId: true, student: { select: { classId: true } } },
+  }).then((rows) => rows.filter((a) => !dayStatus(calendar, dateOnlyString(a.date), { group: "students", classId: a.classId ?? a.student.classId }).closed));
   function classCounts(from: Date, to: Date) {
     return classes.map((c) => ({
       label: `${c.grade}-${c.section}`,
@@ -260,9 +278,9 @@ async function AdminStaffDashboard() {
   return (
     <>
       <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 13 }}>
-        <StatTile label="Students present today" value={`${attendancePresent} / ${totalStudents}`} color="var(--teal)" />
-        <StaffAvailabilityTile label="Teaching staff today" staff={teachingAvailability} />
-        <StaffAvailabilityTile label="Non-teaching staff today" staff={nonTeachingAvailability} />
+        <StatTile label="Students present today" value={studentsHoliday ? <HolidayValue name={studentsHoliday} /> : `${attendancePresent} / ${studentsExpected}`} color="var(--teal)" />
+        <StaffAvailabilityTile label="Teaching staff today" staff={teachingAvailability} holiday={staffHoliday} />
+        <StaffAvailabilityTile label="Non-teaching staff today" staff={nonTeachingAvailability} holiday={staffHoliday} />
         <StatTile label="Fees collected today" value={formatINR(feesToday)} color="var(--marigold-deep)" />
         <StatTile
           label="Next exam"
@@ -317,6 +335,8 @@ async function ParentDashboard() {
   });
 
   const students = parent?.studentLinks.map((l) => l.student) ?? [];
+  const todayStr = dateOnlyString(today);
+  const calendar = await loadSchoolCalendar(sdb, session!.user.schoolId!, { from: todayStr, to: todayStr });
 
   if (students.length === 0) {
     return (
@@ -328,43 +348,48 @@ async function ParentDashboard() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {students.map((student) => (
-        <div key={student.id} className="card" style={{ padding: 20 }}>
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 700 }}>{studentName(student)}</div>
-            <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
-              Grade {student.class.grade}
-              {student.class.section} · {student.admissionNo}
+      {students.map((student) => {
+        const day = dayStatus(calendar, todayStr, { group: "students", classId: student.classId });
+        return (
+          <div key={student.id} className="card" style={{ padding: 20 }}>
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 }}>
+              <div style={{ fontSize: 15.5, fontWeight: 700 }}>{studentName(student)}</div>
+              <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                Grade {student.class.grade}
+                {student.class.section} · {student.admissionNo}
+              </div>
+            </div>
+            <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 13 }}>
+              <StatTile
+                label="Today's attendance"
+                value={
+                  day.closed ? (
+                    <HolidayValue name={day.name} />
+                  ) : student.attendance[0] ? (
+                    <span
+                      style={{
+                        fontSize: 15,
+                        color:
+                          student.attendance[0].status === "PRESENT"
+                            ? "var(--good)"
+                            : student.attendance[0].status === "ABSENT"
+                              ? "var(--critical)"
+                              : "var(--warn)",
+                      }}
+                    >
+                      {student.attendance[0].status.replace("_", " ")}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: 14, color: "var(--faint)" }}>Not marked yet</span>
+                  )
+                }
+              />
+              <StatTile label="Pending homework" value={student.homeworkSubmissions.length} />
+              <StatTile label="Fee payments made" value={student.feePayments.length} />
             </div>
           </div>
-          <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 13 }}>
-            <StatTile
-              label="Today's attendance"
-              value={
-                student.attendance[0] ? (
-                  <span
-                    style={{
-                      fontSize: 15,
-                      color:
-                        student.attendance[0].status === "PRESENT"
-                          ? "var(--good)"
-                          : student.attendance[0].status === "ABSENT"
-                            ? "var(--critical)"
-                            : "var(--warn)",
-                    }}
-                  >
-                    {student.attendance[0].status.replace("_", " ")}
-                  </span>
-                ) : (
-                  <span style={{ fontSize: 14, color: "var(--faint)" }}>Not marked yet</span>
-                )
-              }
-            />
-            <StatTile label="Pending homework" value={student.homeworkSubmissions.length} />
-            <StatTile label="Fee payments made" value={student.feePayments.length} />
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

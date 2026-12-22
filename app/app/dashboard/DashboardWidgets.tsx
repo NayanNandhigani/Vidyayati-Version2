@@ -103,7 +103,7 @@ export function RemindersPanel({ reminders }: { reminders: Reminder[] }) {
 
 type StaffStatus = { id: string; name: string; status: "PRESENT" | "ABSENT" | "HALF_DAY" | null };
 
-export function StaffAvailabilityTile({ label, staff, color }: { label: string; staff: StaffStatus[]; color?: string }) {
+export function StaffAvailabilityTile({ label, staff, color, holiday }: { label: string; staff: StaffStatus[]; color?: string; holiday?: string | null }) {
   const [open, setOpen] = useState(false);
   const present = staff.filter((s) => s.status === "PRESENT").length;
   const total = staff.length;
@@ -113,8 +113,14 @@ export function StaffAvailabilityTile({ label, staff, color }: { label: string; 
       <div className="card" onClick={() => setOpen(true)} style={{ padding: "15px 17px", cursor: "pointer" }}>
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 7 }}>{label}</div>
         <div className="mono" style={{ fontSize: 23, fontWeight: 600, color: color ?? "var(--teal)" }}>
-          {present}
-          <span style={{ fontSize: 13, color: "var(--faint)", fontWeight: 500 }}> / {total}</span>
+          {holiday ? (
+            <span style={{ fontSize: 15, color: "var(--critical)", overflowWrap: "anywhere" }}>{holiday === "Weekly off" ? holiday : `🎉 ${holiday}`}</span>
+          ) : (
+            <>
+              {present}
+              <span style={{ fontSize: 13, color: "var(--faint)", fontWeight: 500 }}> / {total}</span>
+            </>
+          )}
         </div>
       </div>
 

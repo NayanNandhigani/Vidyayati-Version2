@@ -4,6 +4,7 @@ import { useState } from "react";
 import { gradeColor, FEE_STATUS_STYLE } from "@/lib/academic";
 import { IconUsers, IconCheckSquare, IconEdit, IconReceipt, IconTruck, IconFileText, IconPaperclip, IconClipboard } from "@/components/icons";
 import type { AttendanceStatus } from "@prisma/client";
+import { formatAttendancePercent } from "@/lib/attendance";
 import RecordsPanel from "./RecordsPanel";
 import PersonDocumentsPanel, { type PersonDocumentRow } from "@/components/PersonDocumentsPanel";
 import { addStudentDocument, resetGuardianPassword } from "../depth-actions";
@@ -28,7 +29,7 @@ type StudentDetail = {
     route: { name: string; vehicle: { driverName: string | null; vehicleNo: string | null } | null };
     stop: { stopName: string; pickupTime: Date | null };
   } | null;
-  attendance: { date: Date; status: AttendanceStatus }[];
+  attendance: { date: Date; status: AttendanceStatus; closed: { mark: string; name: string } | null }[]; // closed = holiday or weekly off, not counted
   feePayments: { amount: number; paidOn: Date }[];
   profile: ProfileValues;
   age: number | null;
@@ -233,7 +234,7 @@ export default function ProfileTabs({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
               <div style={{ fontSize: 11, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Last 15 recorded days</div>
               <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: "var(--teal)" }}>
-                {attendancePct === null ? "No data" : `${attendancePct}% present`}
+                {attendancePct === null ? "No data" : `${formatAttendancePercent(attendancePct)} present`}
               </div>
             </div>
             {student.attendance.length === 0 ? (
@@ -246,9 +247,9 @@ export default function ProfileTabs({
                     ABSENT: { bg: "var(--critical-tint)", fg: "var(--critical)", mark: "A" },
                     HALF_DAY: { bg: "var(--warn-tint)", fg: "var(--warn)", mark: "H" },
                   } as const;
-                  const s = styleMap[a.status];
+                  const s = a.closed ? { bg: "var(--line)", fg: "var(--faint)", mark: a.closed.mark } : styleMap[a.status];
                   return (
-                    <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 6, padding: "7px 0", background: s.bg, color: s.fg }}>
+                    <div key={i} title={a.closed ? `${a.closed.name}, not counted` : undefined} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 6, padding: "7px 0", background: s.bg, color: s.fg }}>
                       <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
                         {a.date.getDate()}
                       </span>

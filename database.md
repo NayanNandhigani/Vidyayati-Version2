@@ -70,6 +70,7 @@ Full field-level reference for every table in `prisma/schema.prisma`, grouped by
 | `attendanceDefaulterThresholdPct` | `Int?` | @map("attendance_defaulter_threshold_pct") // a student below this overall attendance % is flagged a defaulter; null = feature not configured |
 | `consecutiveAbsenceAlertDays` | `Int?` | @map("consecutive_absence_alert_days") // flag a student after this many consecutive ABSENT days; null = not configured |
 | `resultsLockUntilFeesCleared` | `Boolean` | @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed |
+| `weeklyOffs` | `Json?` | @map("weekly_offs") // days off every week, e.g. ["0-1", "6-2"] = 1st Sunday, 2nd Saturday; null = every Sunday |
 | `homeworkGraceDays` | `Int?` | @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched |
 | `feeLateFinePerDay` | `Decimal?` | @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount |
 | `feeLateFineGraceDays` | `Int?` | @map("fee_late_fine_grace_days") // days past due before the fine starts accruing |
@@ -101,6 +102,7 @@ Full field-level reference for every table in `prisma/schema.prisma`, grouped by
 | `students` | `Student[]` |  |
 | `attendance` | `Attendance[]` |  |
 | `staffAttendance` | `StaffAttendance[]` |  |
+| `holidays` | `Holiday[]` |  |
 | `exams` | `Exam[]` |  |
 | `examSubjects` | `ExamSubject[]` |  |
 | `marks` | `Mark[]` |  |
@@ -946,6 +948,37 @@ Full field-level reference for every table in `prisma/schema.prisma`, grouped by
 | `markedByStaff` | `StaffProfile?` | @relation("AttendanceMarkedBy", fields: [markedByStaffId], references: [id]) |
 | `classId` | `String?` | @map("class_id") |
 | `class` | `Class?` | @relation(fields: [classId], references: [id], onDelete: SetNull) |
+
+### `Holiday`
+
+One row per holiday or special day, whatever dates and people it covers. It never creates attendance rows; `lib/holidays.ts` works out closed dates from this table and `School.weeklyOffs`. Holidays are cancelled (`cancelledAt`), never deleted.
+
+| Field | Type | Attributes |
+|---|---|---|
+| `id` | `String` | @id @default(cuid()) |
+| `schoolId` | `String` | @map("school_id") |
+| `school` | `School` | @relation(fields: [schoolId], references: [id], onDelete: Cascade) |
+| `campusId` | `String?` | @map("campus_id") // null = all campuses; ready for when campuses are added |
+| `name` | `String` |  |
+| `holidayType` | `String` | @map("holiday_type") // one of HOLIDAY_TYPES in lib/holidays.ts |
+| `startDate` | `DateTime` | @map("start_date") @db.Date |
+| `endDate` | `DateTime` | @map("end_date") @db.Date |
+| `dayType` | `HolidayDayType` | @default(FULL_DAY) @map("day_type") |
+| `appliesTo` | `HolidayAppliesTo` | @default(ENTIRE_SCHOOL) @map("applies_to") |
+| `classIds` | `String[]` | @default([]) @map("class_ids") // only for CLASSES |
+| `academicYearId` | `String?` | @map("academic_year_id") |
+| `academicYear` | `AcademicYear?` | @relation(fields: [academicYearId], references: [id], onDelete: SetNull) |
+| `nonWorkingDay` | `Boolean` | @default(true) @map("non_working_day") |
+| `description` | `String?` |  |
+| `createdById` | `String?` | @map("created_by") |
+| `createdBy` | `User?` | @relation(fields: [createdById], references: [id], onDelete: SetNull) |
+| `createdAt` | `DateTime` | @default(now()) @map("created_at") |
+| `updatedAt` | `DateTime` | @updatedAt @map("updated_at") |
+| `cancelledAt` | `DateTime?` | @map("cancelled_at") |
+
+**`HolidayDayType`** (enum): `FULL_DAY`, `HALF_DAY`
+
+**`HolidayAppliesTo`** (enum): `ENTIRE_SCHOOL`, `STUDENTS`, `STAFF`, `CLASSES`
 
 ### `StudentLeaveRequest`
 

@@ -7,7 +7,9 @@ import { studentName } from "@/lib/format";
 import { feeStatusFor, FEE_STATUS_STYLE, gradeFor, gradeForScale } from "@/lib/academic";
 import { resultLabel } from "@/lib/exam-rules";
 import { getSchoolFeatures } from "@/lib/feature-flags";
-import { attendancePercent } from "@/lib/attendance";
+import { attendancePercent, formatAttendancePercent } from "@/lib/attendance";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { countWorkingDays, dayStatus } from "@/lib/holidays";
 import { todayISTDate, todayIST, formatDateIST, dateOnlyString } from "@/lib/ist";
 import { ageFromDob, studentToProfile } from "@/lib/student-profile";
 import { getSiblings } from "../depth-actions";
@@ -74,13 +76,15 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
     : null;
   const classActualFee = classFeeDefault ? Number(classFeeDefault.actualFee) : null;
 
-  // Attendance stat totals (all recorded days, not just the last 15 shown)
-  const [allAttendance, schoolForAttendance] = await Promise.all([
-    sdb.attendance.groupBy({ by: ["status"], where: { studentId: student.id }, _count: true }),
+  // Attendance stat totals (all recorded days, not just the last 15 shown),
+  // working days only: marks saved on a holiday or weekly off don't count.
+  const [allAttendance, schoolForAttendance, calendar] = await Promise.all([
+    sdb.attendance.findMany({ where: { studentId: student.id }, select: { date: true, status: true, classId: true } }),
     sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { halfDayAttendanceWeight: true } }),
+    loadSchoolCalendar(sdb, session!.user.schoolId!),
   ]);
-  const attendanceTotals = { PRESENT: 0, ABSENT: 0, HALF_DAY: 0 };
-  for (const row of allAttendance) attendanceTotals[row.status] = row._count;
+  const attendanceAudience = (classId: string | null) => ({ group: "students" as const, classId: classId ?? student.classId });
+  const attendanceTotals = countWorkingDays(calendar, allAttendance.map((a) => ({ date: dateOnlyString(a.date), status: a.status, audience: attendanceAudience(a.classId) })));
   const attendancePct = attendancePercent(attendanceTotals, schoolForAttendance ? Number(schoolForAttendance.halfDayAttendanceWeight) : 0.5);
 
   // Exam results: complete results come from StudentResult (the shared
@@ -175,7 +179,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
       {/* Quick info band — basic details, attendance, academic performance at a glance */}
       <div className="card" style={{ padding: 20 }}>
         <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 16 }}>
-          <QuickStat label="Attendance" value={attendancePct === null ? "—" : `${attendancePct}%`} color="var(--teal)" />
+          <QuickStat label="Attendance" value={attendancePct === null ? "—" : formatAttendancePercent(attendancePct)} color="var(--teal)" />
           <QuickStat label="Latest exam" value={latestExamGrade ?? "—"} sub={latestExamPct !== null ? `${latestExamPct}%` : undefined} />
           <QuickStat label="Fee status" value={feeStyle.label} color={feeStyle.fg} />
         </div>
@@ -201,7 +205,10 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                 stop: { stopName: student.transportAssignment.stop.stopName, pickupTime: student.transportAssignment.stop.pickupTime },
               }
             : null,
-          attendance: student.attendance.map((a) => ({ date: a.date, status: a.status })),
+          attendance: student.attendance.map((a) => {
+            const day = dayStatus(calendar, dateOnlyString(a.date), attendanceAudience(a.classId));
+            return { date: a.date, status: a.status, closed: day.closed ? { mark: day.reportAs === "weeklyOff" ? "WO" : "HL", name: day.name } : null };
+          }),
           feePayments: student.feePayments.map((p) => ({ amount: Number(p.amount), paidOn: p.paidOn })),
           profile,
           age: ageFromDob(student.dob),

@@ -121,6 +121,7 @@ model School {
   ptFixedAmount                   Decimal? @map("pt_fixed_amount") @db.Decimal(10, 2) // Professional Tax is normally a state-defined slab, not a %; modeled here as one flat per-month amount
   tdsPercent                      Decimal? @map("tds_percent") @db.Decimal(5, 2)
   libraryFineRatePerDay           Decimal? @map("library_fine_rate_per_day") @db.Decimal(10, 2) // flat fine per day overdue, computed at return time and posted to AccountsTransaction — see requireFeature("library.barcodesAndFines")
+  weeklyOffs                      Json?    @map("weekly_offs") // days off every week: ["0-1", "6-2"] = 1st Sunday, 2nd Saturday (weekday-week of month); null = not set yet, every Sunday off (lib/holidays.ts)
   libraryFineGraceDays            Int?     @map("library_fine_grace_days") // days past due before the fine starts accruing
   udiseCode                       String?  @map("udise_code") // UDISE+ school code (Govt. of India's Unified District Information System for Education)
   affiliationBoard                String?  @map("affiliation_board") // the school's overall affiliation, e.g. "CBSE" — distinct from Class.board, which lets individual sections mix curricula
@@ -149,6 +150,7 @@ model School {
   students                    Student[]
   attendance                  Attendance[]
   staffAttendance             StaffAttendance[]
+  holidays                    Holiday[]
   exams                       Exam[]
   examSubjects                ExamSubject[]
   marks                       Mark[]
@@ -768,6 +770,7 @@ model User {
   contractsCreated     Contract[]
   documentsUploaded    SchoolDocument[]
   mutationAuditLogs    MutationAuditLog[]
+  holidaysCreated      Holiday[]
 
   @@index([schoolId])
   @@map("users")
@@ -1084,6 +1087,7 @@ model AcademicYear {
   terms            Term[]
   academicGrades   AcademicGrade[]
   enrollments      Enrollment[]
+  holidays         Holiday[]
 
   @@index([schoolId])
   @@map("academic_years")
@@ -1632,6 +1636,50 @@ model StaffAttendance {
   @@unique([staffId, date])
   @@index([schoolId])
   @@map("staff_attendance")
+}
+
+enum HolidayDayType {
+  FULL_DAY
+  HALF_DAY
+}
+
+enum HolidayAppliesTo {
+  ENTIRE_SCHOOL
+  STUDENTS
+  STAFF
+  CLASSES
+}
+
+// One row per holiday (or special day), however many dates and people it
+// covers. Kept separate from Attendance on purpose: a holiday never writes
+// per-student rows, every screen works out "is this date closed for this
+// person" from here plus School.weeklyOffs (lib/holidays.ts). Holidays are
+// cancelled, never deleted, so they can be restored.
+model Holiday {
+  id             String           @id @default(cuid())
+  schoolId       String           @map("school_id")
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  campusId       String?          @map("campus_id") // null = all campuses; ready for when campuses are added
+  name           String
+  holidayType    String           @map("holiday_type") // one of HOLIDAY_TYPES in lib/holidays.ts
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime         @map("end_date") @db.Date
+  dayType        HolidayDayType   @default(FULL_DAY) @map("day_type")
+  appliesTo      HolidayAppliesTo @default(ENTIRE_SCHOOL) @map("applies_to")
+  classIds       String[]         @default([]) @map("class_ids") // only for CLASSES
+  academicYearId String?          @map("academic_year_id")
+  academicYear   AcademicYear?    @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  nonWorkingDay  Boolean          @default(true) @map("non_working_day")
+  description    String?
+  createdById    String?          @map("created_by")
+  createdBy      User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  cancelledAt    DateTime?        @map("cancelled_at")
+
+  @@index([schoolId, startDate, endDate])
+  @@index([academicYearId])
+  @@map("holidays")
 }
 
 model Exam {

@@ -4,7 +4,10 @@ import { getScopedDb } from "@/lib/tenant-db";
 import { requireModuleAccess } from "@/lib/permissions";
 import { hasFeature } from "@/lib/feature-flags";
 import { formatINR } from "@/lib/format";
-import { attendancePercent } from "@/lib/attendance";
+import { attendancePercent, formatAttendancePercent } from "@/lib/attendance";
+import { loadSchoolCalendar } from "@/lib/holiday-calendar";
+import { countWorkingDays } from "@/lib/holidays";
+import { dateOnlyString } from "@/lib/ist";
 import ReportBuilderPanel from "./ReportBuilderPanel";
 import { classAveragePercent } from "@/lib/exam-rules";
 
@@ -19,26 +22,23 @@ export default async function ReportsPage() {
   const eightWeeksAgo = new Date(now);
   eightWeeksAgo.setDate(eightWeeksAgo.getDate() - 56);
 
-  const [attendance, exams, staffAttendance, routes, enquiries, schoolForAttendance] = await Promise.all([
-    sdb.attendance.findMany({ where: { date: { gte: eightWeeksAgo } }, select: { date: true, status: true } }),
+  const [attendance, exams, staffAttendance, routes, enquiries, schoolForAttendance, calendar] = await Promise.all([
+    sdb.attendance.findMany({ where: { date: { gte: eightWeeksAgo } }, select: { date: true, status: true, classId: true, student: { select: { classId: true } } } }),
     sdb.exam.findMany({ include: { examSubjects: { include: { marks: true } } }, orderBy: { startDate: "desc" }, take: 5 }),
-    sdb.staffAttendance.findMany({ where: { date: { gte: eightWeeksAgo } }, select: { status: true } }),
+    sdb.staffAttendance.findMany({ where: { date: { gte: eightWeeksAgo } }, select: { date: true, status: true } }),
     sdb.transportRoute.findMany({ include: { assignments: true, vehicle: true } }),
     sdb.admissionEnquiry.findMany({ select: { stage: true, createdAt: true } }),
     sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { halfDayAttendanceWeight: true } }),
+    loadSchoolCalendar(sdb, session!.user.schoolId!),
   ]);
   const halfDayWeight = schoolForAttendance ? Number(schoolForAttendance.halfDayAttendanceWeight) : 0.5;
-
-  function countsFor(rows: { status: "PRESENT" | "ABSENT" | "HALF_DAY" }[]) {
-    return { PRESENT: rows.filter((r) => r.status === "PRESENT").length, ABSENT: rows.filter((r) => r.status === "ABSENT").length, HALF_DAY: rows.filter((r) => r.status === "HALF_DAY").length };
-  }
 
   const feeInstalments = await sdb.feeInstalment.findMany({ select: { amount: true } });
   const feePayments = await sdb.feePayment.findMany({ select: { amount: true, paidOn: true } });
   const billed = feeInstalments.reduce((s, f) => s + Number(f.amount), 0);
   const collected = feePayments.reduce((s, p) => s + Number(p.amount), 0);
 
-  const overallAttendancePct = attendancePercent(countsFor(attendance), halfDayWeight) ?? 0;
+  const overallAttendancePct = attendancePercent(countWorkingDays(calendar, attendance.map((a) => ({ date: dateOnlyString(a.date), status: a.status, audience: { group: "students", classId: a.classId ?? a.student.classId } }))), halfDayWeight) ?? 0;
   const feePct = billed ? Math.round((collected / billed) * 100) : 0;
 
   // Mean percentage of complete exam results — the same rule as report
@@ -48,7 +48,7 @@ export default async function ReportsPage() {
   const examAvgValue = classAveragePercent(completeResults.map((r) => Number(r.percentage)));
   const examAvg = examAvgValue === null ? null : Math.round(examAvgValue);
 
-  const staffAttPct = attendancePercent(countsFor(staffAttendance), halfDayWeight) ?? 0;
+  const staffAttPct = attendancePercent(countWorkingDays(calendar, staffAttendance.map((a) => ({ date: dateOnlyString(a.date), status: a.status, audience: { group: "staff" } }))), halfDayWeight) ?? 0;
 
   const totalSeats = routes.reduce((s, r) => s + (r.vehicle?.capacity ?? 0), 0);
   const totalRiders = routes.reduce((s, r) => s + r.assignments.length, 0);
@@ -60,11 +60,11 @@ export default async function ReportsPage() {
   const conversionPct = enquiriesThisMonth ? Math.round((admittedThisMonth / enquiriesThisMonth) * 100) : 0;
 
   const reportCards = [
-    { key: "attendance", title: "Attendance Summary", desc: "Daily & monthly attendance by class", color: "var(--teal)", tint: "var(--teal-tint)", stat: `${overallAttendancePct}%`, href: "/app/reports/attendance" },
+    { key: "attendance", title: "Attendance Summary", desc: "Daily & monthly attendance by class", color: "var(--teal)", tint: "var(--teal-tint)", stat: formatAttendancePercent(overallAttendancePct), href: "/app/reports/attendance" },
     { key: "fees", title: "Fee Collection", desc: "Collections, dues & defaulter list", color: "var(--marigold-deep)", tint: "var(--marigold-tint)", stat: `${feePct}% · ${formatINR(collected)}`, href: "/app/reports/fees" },
     { key: "academic", title: "Academic Performance", desc: "Exam results & subject-wise trends", color: "var(--info)", tint: "var(--info-tint)", stat: examAvg === null ? "No complete results yet" : `${examAvg}% avg`, href: "/app/reports/academic" },
     { key: "admissions", title: "Admissions Funnel", desc: "Enquiry-to-admission conversion", color: "var(--good)", tint: "var(--good-tint)", stat: `${conversionPct}% conversion`, href: "/app/reports/admissions" },
-    { key: "staff", title: "Staff Attendance", desc: "Teaching & non-teaching attendance log", color: "var(--warn)", tint: "var(--warn-tint)", stat: `${staffAttPct}%`, href: "/app/reports/staff" },
+    { key: "staff", title: "Staff Attendance", desc: "Teaching & non-teaching attendance log", color: "var(--warn)", tint: "var(--warn-tint)", stat: formatAttendancePercent(staffAttPct), href: "/app/reports/staff" },
     { key: "transport", title: "Transport Utilization", desc: "Route-wise ridership & seat occupancy", color: "var(--teal)", tint: "var(--teal-tint)", stat: `${transportUtil}%`, href: "/app/reports/transport" },
   ];
 

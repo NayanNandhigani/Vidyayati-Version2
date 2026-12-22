@@ -100,6 +100,9 @@ export async function resolveAuditLabels(sdb: ScopedDb, rows: { entityType: stri
         case "Event":
           for (const e of await sdb.event.findMany(where)) set(type, e.id, `Event: ${e.title}`, `/app/events?event=${e.id}`);
           break;
+        case "Holiday":
+          for (const h of await sdb.holiday.findMany(where)) set(type, h.id, `Holiday: ${h.name} · ${formatDateIST(h.startDate)}`, "/app/attendance?view=holidays");
+          break;
         case "Announcement":
           for (const a of await sdb.announcement.findMany(where)) set(type, a.id, `Announcement: ${a.title}`, "/app/communication");
           break;
@@ -159,7 +162,18 @@ const FIELD_LABEL: Record<string, string> = {
   approvalStatus: "Approval",
   deletedAt: "Deleted",
   rteQuota: "RTE quota",
+  holidayType: "Holiday type",
+  startDate: "Start date",
+  endDate: "End date",
+  dayType: "Full day / Half day",
+  appliesTo: "Applies to",
+  classIds: "Classes",
+  academicYearId: "Academic year",
+  nonWorkingDay: "Non-working day",
+  cancelledAt: "Cancelled",
 };
+
+const HOLIDAY_VALUE: Record<string, string> = { FULL_DAY: "Full day", ENTIRE_SCHOOL: "Entire school", STUDENTS: "Students", STAFF: "Staff", CLASSES: "Selected classes" };
 
 const ID_FIELD_TYPE: Record<string, "class" | "staff" | "student" | "subject" | "examSubject" | "route" | "vehicle"> = {
   classId: "class",
@@ -181,6 +195,8 @@ function formatValue(field: string, raw: string, names: Map<string, string>): st
   if (ID_FIELD_TYPE[field]) return names.get(raw) ?? raw;
   if (raw === "true") return "Yes";
   if (raw === "false") return "No";
+  if (field === "classIds") return raw.split(",").map((id) => names.get(id) ?? "Deleted class").join(", ");
+  if ((field === "dayType" || field === "appliesTo") && HOLIDAY_VALUE[raw]) return HOLIDAY_VALUE[raw]!;
   if (ATTENDANCE[raw]) return ATTENDANCE[raw]!;
   if (/^(amount|chargedFee|actualFee|value|cost|feeAmount)$/i.test(field) && Number.isFinite(Number(raw))) return formatINR(Number(raw));
   const d = /^\w{3} \w{3} \d{2} \d{4}/.test(raw) || /^\d{4}-\d{2}-\d{2}T/.test(raw) ? new Date(raw) : null;
@@ -221,6 +237,7 @@ function idsInChanges(action: string, changes: unknown): [string, string][] {
     for (const [field, v] of Object.entries(deleted)) if (ID_FIELD_TYPE[field] && typeof v === "string") out.push([ID_FIELD_TYPE[field]!, v]);
   } else if (action === "UPDATE") {
     for (const [field, v] of Object.entries(changes as Record<string, { before?: unknown; after?: unknown }>)) {
+      if (field === "classIds" && v) for (const ids of [v.before, v.after]) if (typeof ids === "string") for (const id of ids.split(",")) if (id) out.push(["class", id]);
       const kind = ID_FIELD_TYPE[field];
       if (!kind || !v || typeof v !== "object") continue;
       for (const id of [v.before, v.after]) if (typeof id === "string" && id && id !== "null") out.push([kind, id]);

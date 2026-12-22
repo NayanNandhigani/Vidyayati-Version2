@@ -46,6 +46,7 @@ export const AUDITED_MODELS = new Set([
   "TransportRoute",
   "StudentTransportAssignment",
   "PayrollAdjustment",
+  "Holiday",
 ]);
 
 export const AUDITED_MODEL_LABEL: Record<string, string> = {
@@ -76,6 +77,7 @@ export const AUDITED_MODEL_LABEL: Record<string, string> = {
   TransportRoute: "Transport Route",
   StudentTransportAssignment: "Transport Assignment",
   PayrollAdjustment: "Payroll Adjustment",
+  Holiday: "Holiday",
 };
 
 // School itself isn't in AUDITED_MODELS: it has no schoolId column (it IS
