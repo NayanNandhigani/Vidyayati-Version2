@@ -1,0 +1,43 @@
+/* Super Admin access management: presets page and each school's staff access. */
+.head, .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.columns > * { min-width: 0; }
+.hint { font-size: 13px; color: var(--muted); }
+.empty { padding: 12px; margin: 0; font-size: 13px; color: var(--muted); }
+.list { flex: 1 1 230px; padding: 8px; }
+.panel { flex: 2 1 340px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { max-height: 520px; overflow-y: auto; }
+.item { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 9px 12px; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.item span { display: block; font-size: 12px; color: var(--muted); }
+.item:hover { background: var(--paper); }
+.item[aria-pressed="true"] { background: var(--marigold-tint); }
+.item .none { color: var(--critical); }
+.modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 28px; }
+.module { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.module em { font-style: normal; font-size: 12px; color: var(--teal); }
+.levels { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.levels button { border: 0; background: var(--card); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 10px; cursor: pointer; }
+.levels button[aria-pressed="true"] { background: var(--faint); color: #fff; }
+.levels button[data-level="VIEW"][aria-pressed="true"] { background: var(--warn); }
+.levels button[data-level="EDIT"][aria-pressed="true"] { background: var(--teal); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.primary, .secondary, .danger { border-radius: 8px; padding: 9px 16px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+.primary { background: var(--marigold); color: #fff; }
+.secondary { background: var(--card); border-color: var(--line); color: var(--ink); }
+.danger { background: var(--critical); color: #fff; }
+.primary:disabled, .secondary:disabled, .danger:disabled { opacity: 0.6; cursor: default; }
+.error, .ok { margin: 0; font-size: 13px; font-weight: 600; color: var(--critical); }
+.ok { color: var(--good); }
+.grant { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.grant[data-on="true"] { border-color: var(--teal); background: var(--teal-tint); }
+.grant label { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 13.5px; cursor: pointer; }
+.grant input { flex: none; width: 17px; height: 17px; accent-color: var(--teal); }
+.grant small { font-size: 12px; color: var(--muted); }
+.classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0 4px 27px; font-size: 13px; }
+.classes button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 100px; padding: 6px 13px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.classes button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.classes .all { border-style: dashed; }
+.resultRow { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.resultRow div span { display: block; font-size: 12px; color: var(--muted); }
+.resultRow b { white-space: nowrap; color: var(--teal); }
+.resultRow b[data-level="VIEW"] { color: var(--warn); }

@@ -3,8 +3,7 @@
 import { toast } from "@/components/Toaster";
 import { unwrap } from "@/lib/unwrap";
 import { useState, useTransition } from "react";
-import type { AccessLevel } from "@prisma/client";
-import { cyclePermission, removeClassPermission, runPayroll, addPayrollAdjustment } from "./actions";
+import { runPayroll, addPayrollAdjustment } from "./actions";
 import { formatINR } from "@/lib/format";
 import { todayIST, formatIST } from "@/lib/ist";
 import { friendlyError } from "@/lib/friendly-error";
@@ -13,20 +12,6 @@ import { addSalaryComponent, removeSalaryComponent, runStructuredPayroll } from 
 import { createLeaveType, deleteLeaveType, applyForStaffLeave, actOnStaffLeave } from "./hr-depth-actions";
 import PersonDocumentsPanel, { type PersonDocumentRow } from "@/components/PersonDocumentsPanel";
 import { attendancePercent, formatAttendancePercent } from "@/lib/attendance";
-import { MODULE_FLAGS } from "@/lib/module-flags";
-
-const MODULES = ["Students", "Employees", "Attendance", "Exams", "Homework", "Timetable", ...(MODULE_FLAGS.teaching ? ["Teaching"] : []), "Fees", "Accounts", "Admissions", "Transport", "Library", "Events", "Certificates", "Communication", "Reports"];
-
-// Only these modules act on one class at a time — the rest (Fees, Accounts,
-// Admissions, etc.) don't have a per-class concept, so they only ever get
-// the school-wide row and no "+ add class override" control.
-const CLASS_SCOPED_MODULES = new Set(["Students", "Attendance", "Exams", "Homework", "Timetable"]);
-
-const LEVEL_STYLE: Record<AccessLevel, { bg: string; fg: string; label: string }> = {
-  NONE: { bg: "var(--line)", fg: "var(--faint)", label: "No access" },
-  VIEW: { bg: "var(--marigold-tint)", fg: "var(--marigold-deep)", label: "View only" },
-  EDIT: { bg: "var(--teal-tint)", fg: "var(--teal)", label: "View + Edit" },
-};
 
 type Staff = {
   id: string;
@@ -41,8 +26,6 @@ type Staff = {
   isSelf: boolean;
 };
 
-type PermRow = { moduleName: string; classId: string | null; accessLevel: AccessLevel };
-type ClassOption = { id: string; grade: string; section: string };
 type LeaveType = { id: string; name: string; quota: number; used: number; remaining: number };
 type LeaveRequest = { id: string; leaveTypeName: string; dateFrom: string; dateTo: string; reason: string; status: "PENDING" | "APPROVED" | "REJECTED" };
 
@@ -53,8 +36,6 @@ type Props = {
   halfDayWeight: number;
   recentAttendance: { date: string; status: "PRESENT" | "ABSENT" | "HALF_DAY"; checkInTime: string | null; closedName: string | null }[]; // closedName = holiday or weekly off, not counted
   payrollRuns: { month: string; amount: number; status: "PENDING" | "PAID"; paidOn: string | null; adjustments: { id: string; kind: "ADDITION" | "DEDUCTION"; amount: number; reason: string; createdAt: string }[]; grossAmount: number | null; pfAmount: number | null; esiAmount: number | null; tdsAmount: number | null; ptAmount: number | null; lopAmount: number | null }[];
-  permissions: PermRow[];
-  classes: ClassOption[];
   showDocuments: boolean;
   documents: PersonDocumentRow[];
   showStructuredPayroll: boolean;
@@ -68,7 +49,7 @@ type Props = {
   profileView: React.ReactNode;
 };
 
-const BASE_TABS = ["Profile", "Attendance", "Payroll", "Access & Permissions"] as const;
+const BASE_TABS = ["Profile", "Attendance", "Payroll"] as const;
 
 export default function StaffDetailTabs({
   staff,
@@ -77,8 +58,6 @@ export default function StaffDetailTabs({
   halfDayWeight,
   recentAttendance,
   payrollRuns,
-  permissions,
-  classes,
   showDocuments,
   documents,
   showStructuredPayroll,
@@ -152,41 +131,12 @@ export default function StaffDetailTabs({
   }
   const TABS = [...BASE_TABS, ...(showLeave ? (["Leave"] as const) : []), ...(showDocuments ? (["Documents"] as const) : [])];
   const [tab, setTab] = useState<(typeof TABS)[number]>("Profile");
-  const [perms, setPerms] = useState(permissions);
-  const [addingOverrideFor, setAddingOverrideFor] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [payAmount, setPayAmount] = useState("");
 
   const attendancePct = attendancePercent(attendanceTotals, halfDayWeight);
   const currentMonth = todayIST().slice(0, 7);
   const latestPay = payrollRuns[0];
-
-  function togglePerm(moduleName: string, classId: string | null) {
-    if (!isAdmin) return;
-    startTransition(async () => {
-      const res = await cyclePermission(staff.id, moduleName, classId);
-      setPerms((prev) => {
-        const idx = prev.findIndex((p) => p.moduleName === moduleName && p.classId === classId);
-        if (idx === -1) return [...prev, { moduleName, classId, accessLevel: res.accessLevel }];
-        const next = [...prev];
-        next[idx] = { ...next[idx], accessLevel: res.accessLevel };
-        return next;
-      });
-    });
-  }
-
-  function addOverride(moduleName: string, classId: string) {
-    setAddingOverrideFor(null);
-    togglePerm(moduleName, classId);
-  }
-
-  function removeOverride(moduleName: string, classId: string) {
-    if (!isAdmin) return;
-    startTransition(async () => {
-      await removeClassPermission(staff.id, moduleName, classId);
-      setPerms((prev) => prev.filter((p) => !(p.moduleName === moduleName && p.classId === classId)));
-    });
-  }
 
   const existingRunForMonth = payrollRuns.find((p) => p.month === currentMonth);
   const [payError, setPayError] = useState<string | null>(null);
@@ -233,7 +183,7 @@ export default function StaffDetailTabs({
           <span
             key={t}
             onClick={() => setTab(t)}
-            style={{ flex: t === "Access & Permissions" ? 1.4 : 1, textAlign: "center", padding: "7px 2px", fontSize: 12, borderRadius: 6, cursor: "pointer", userSelect: "none", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 700 : 400, background: tab === t ? "var(--card)" : "transparent", boxShadow: tab === t ? "0 1px 2px rgba(0,0,0,.06)" : "none" }}
+            style={{ flex: 1, textAlign: "center", padding: "7px 2px", fontSize: 12, borderRadius: 6, cursor: "pointer", userSelect: "none", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 700 : 400, background: tab === t ? "var(--card)" : "transparent", boxShadow: tab === t ? "0 1px 2px rgba(0,0,0,.06)" : "none" }}
           >
             {t}
           </span>
@@ -509,85 +459,6 @@ export default function StaffDetailTabs({
                 </div>
               ))
             )}
-          </>
-        )}
-
-        {tab === "Access & Permissions" && (
-          <>
-            <div style={{ background: "var(--teal-tint)", borderRadius: 8, padding: "10px 12px", fontSize: 11.5, color: "var(--teal)", marginBottom: 14, lineHeight: 1.4 }}>
-              Access is granted per module, not by a fixed role. {isAdmin ? "Click a permission to cycle its level. Class-scoped modules can also be restricted to specific classes." : "Only a School Admin can change these."}
-            </div>
-            {MODULES.map((m) => {
-              const schoolWide = perms.find((p) => p.moduleName === m && p.classId === null);
-              const level = schoolWide?.accessLevel ?? "NONE";
-              const style = LEVEL_STYLE[level];
-              const classOverrides = perms.filter((p) => p.moduleName === m && p.classId !== null);
-              const availableClasses = classes.filter((c) => !classOverrides.some((o) => o.classId === c.id));
-              const isClassScoped = CLASS_SCOPED_MODULES.has(m);
-
-              return (
-                <div key={m} style={{ padding: "10.5px 0", borderBottom: "1px solid var(--line)" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{m}</div>
-                    <span className="pill" onClick={() => togglePerm(m, null)} style={{ background: style.bg, color: style.fg, cursor: isAdmin ? "pointer" : "default" }}>
-                      {style.label}
-                    </span>
-                  </div>
-
-                  {isClassScoped && classOverrides.length > 0 && (
-                    <div style={{ marginTop: 8, marginLeft: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-                      {classOverrides.map((o) => {
-                        const cls = classes.find((c) => c.id === o.classId);
-                        const oStyle = LEVEL_STYLE[o.accessLevel];
-                        return (
-                          <div key={o.classId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                            <div style={{ fontSize: 12, color: "var(--muted)" }}>{cls ? `${cls.grade}-${cls.section}` : "Unknown class"}</div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <span className="pill" onClick={() => togglePerm(m, o.classId)} style={{ background: oStyle.bg, color: oStyle.fg, fontSize: 11, cursor: isAdmin ? "pointer" : "default" }}>
-                                {oStyle.label}
-                              </span>
-                              {isAdmin && (
-                                <span onClick={() => removeOverride(m, o.classId!)} style={{ cursor: "pointer", color: "var(--faint)", fontSize: 14, lineHeight: 1 }} title="Remove override">
-                                  ×
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {isAdmin && isClassScoped && availableClasses.length > 0 && (
-                    <div style={{ marginTop: 8, marginLeft: 12 }}>
-                      {addingOverrideFor === m ? (
-                        <select
-                          className="in"
-                          autoFocus
-                          defaultValue=""
-                          onChange={(e) => e.target.value && addOverride(m, e.target.value)}
-                          onBlur={() => setAddingOverrideFor(null)}
-                          style={{ fontSize: 11.5, padding: "3px 6px", width: 160 }}
-                        >
-                          <option value="" disabled>
-                            Choose a class…
-                          </option>
-                          {availableClasses.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.grade}-{c.section}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span onClick={() => setAddingOverrideFor(m)} style={{ fontSize: 11, color: "var(--marigold-deep)", fontWeight: 600, cursor: "pointer" }}>
-                          + Restrict to a class
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </>
         )}
 

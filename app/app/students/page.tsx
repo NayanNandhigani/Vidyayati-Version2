@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getScopedDb } from "@/lib/tenant-db";
-import { requireModuleAccess, getPermittedClassIds } from "@/lib/permissions";
+import { requireAnyClassAccess, getPermittedClassIds } from "@/lib/permissions";
 import { SortableHeader, resolveSort } from "@/components/SortableHeader";
 import { hasFeature } from "@/lib/feature-flags";
 import { auth } from "@/auth";
@@ -12,10 +12,10 @@ export default async function StudentsPage({
 }: {
   searchParams: Promise<{ q?: string; classId?: string; status?: string; sortBy?: string; sortDir?: string }>;
 }) {
-  await requireModuleAccess("Students", "VIEW");
+  const permittedClassIds = await requireAnyClassAccess("Students");
+  const editableClassIds = await getPermittedClassIds("Students", "EDIT");
   const params = await searchParams;
   const sdb = await getScopedDb();
-  const permittedClassIds = await getPermittedClassIds("Students");
 
   const classesRaw = await sdb.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] });
   // A staff member scoped to specific classes only sees (and can only pick
@@ -66,18 +66,18 @@ export default async function StudentsPage({
           Students <span className="mono" style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {students.length}</span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <Link
+          {editableClassIds === "ALL" && <Link
             href="/app/students/bulk-import"
             style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 600, textDecoration: "none", color: "var(--ink)" }}
           >
             Bulk Import ↑
-          </Link>
-          <Link
+          </Link>}
+          {(editableClassIds === "ALL" || editableClassIds.size > 0) && <Link
             href="/app/students/new"
             style={{ background: "var(--marigold)", color: "#fff", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 600, textDecoration: "none" }}
           >
             + Add Student
-          </Link>
+          </Link>}
         </div>
       </div>
 

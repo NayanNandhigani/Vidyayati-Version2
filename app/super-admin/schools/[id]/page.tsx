@@ -18,6 +18,9 @@ import ModuleAccessGrid from "./ModuleAccessGrid";
 import FeatureAccessGrid from "./FeatureAccessGrid";
 import SchoolBillingPanel, { type SchoolInvoiceRow, type SchoolPaymentRow } from "./SchoolBillingPanel";
 import AccessControlPanel from "./AccessControlPanel";
+import StaffAccessPanel from "./StaffAccessPanel";
+import { auth } from "@/auth";
+import { ACTIVE_STAFF_WHERE } from "@/lib/staff";
 import SchoolGroupField from "./SchoolGroupField";
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
@@ -208,6 +211,8 @@ async function AccessTab({ school }: { school: SchoolWithAdmin }) {
         </div>
       </div>
 
+      <StaffAccessSection schoolId={school.id} />
+
       <div className="card" style={{ padding: 22 }}>
         <SectionTitle>Modules & features</SectionTitle>
         <SubSectionTitle first>Module access</SubSectionTitle>
@@ -215,6 +220,36 @@ async function AccessTab({ school }: { school: SchoolWithAdmin }) {
         <SubSectionTitle>Feature access (depth)</SubSectionTitle>
         <FeatureAccessGrid schoolId={school.id} enabledKeys={featureFlagsRaw.map((f) => f.key)} />
       </div>
+    </div>
+  );
+}
+
+// Which presets each employee holds, and for which classes. Super Admin only (Nayan, 2026-12-22).
+async function StaffAccessSection({ schoolId }: { schoolId: string }) {
+  const session = await auth();
+  if (session?.user.role !== "SUPER_ADMIN") return null;
+  const [staff, presets, classes] = await Promise.all([
+    db.staffProfile.findMany({ where: { schoolId, ...ACTIVE_STAFF_WHERE }, include: { user: { select: { name: true } }, accessGrants: true }, orderBy: { user: { name: "asc" } } }),
+    db.accessPreset.findMany({ orderBy: { name: "asc" }, include: { modules: true } }),
+    db.class.findMany({ where: { schoolId }, include: { year: { select: { label: true, isCurrent: true } } } }),
+  ]);
+  classes.sort((a, b) => a.grade.localeCompare(b.grade, "en", { numeric: true }) || a.section.localeCompare(b.section));
+
+  return (
+    <div className="card" style={{ padding: 22 }}>
+      <SectionTitle>Staff access</SectionTitle>
+      <StaffAccessPanel
+        schoolId={schoolId}
+        staff={staff.map((s) => ({
+          id: s.id,
+          name: s.user.name,
+          designation: s.designation,
+          teaching: s.staffCategory === "TEACHING",
+          grants: s.accessGrants.map((g) => ({ presetId: g.presetId, classIds: g.classIds.filter((id) => classes.some((c) => c.id === id)) })),
+        }))}
+        presets={presets.map((p) => ({ id: p.id, name: p.name, modules: p.modules.map((m) => ({ moduleName: m.moduleName, accessLevel: m.accessLevel })) }))}
+        classes={classes.map((c) => ({ id: c.id, label: `${c.grade}-${c.section}${c.year.isCurrent ? "" : ` (${c.year.label})`}`, current: c.year.isCurrent }))}
+      />
     </div>
   );
 }
