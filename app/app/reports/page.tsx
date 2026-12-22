@@ -9,7 +9,6 @@ import { loadSchoolCalendar } from "@/lib/holiday-calendar";
 import { countWorkingDays } from "@/lib/holidays";
 import { dateOnlyString, todayISTDate } from "@/lib/ist";
 import { buildDues, totalDues } from "@/lib/fee-dues";
-import { loadFineRule } from "@/lib/fee-sync";
 import ReportBuilderPanel from "./ReportBuilderPanel";
 import { classAveragePercent } from "@/lib/exam-rules";
 
@@ -35,15 +34,14 @@ export default async function ReportsPage() {
   ]);
   const halfDayWeight = schoolForAttendance ? Number(schoolForAttendance.halfDayAttendanceWeight) : 0.5;
 
-  // Billed = terms and added fees after discounts, plus late fines, the same
-  // lines the Fees page totals.
-  const [feeInstalments, addedFees, feePayments, fineRule] = await Promise.all([
+  // Billed = terms and added fees after discounts, the same lines
+  // the Fees page totals.
+  const [feeInstalments, addedFees, feePayments] = await Promise.all([
     sdb.feeInstalment.findMany({ include: { feeStructure: true, payments: true } }),
     sdb.feeAdjustment.findMany({ include: { payments: true } }),
     sdb.feePayment.findMany({ select: { amount: true, paidOn: true } }),
-    loadFineRule(sdb, session!.user.schoolId!),
   ]);
-  const billed = totalDues(buildDues(feeInstalments, addedFees, fineRule, todayISTDate())).total;
+  const billed = totalDues(buildDues(feeInstalments, addedFees, todayISTDate())).total;
   const collected = feePayments.reduce((s, p) => s + Number(p.amount), 0);
 
   const overallAttendancePct = attendancePercent(countWorkingDays(calendar, attendance.map((a) => ({ date: dateOnlyString(a.date), status: a.status, audience: { group: "students", classId: a.classId ?? a.student.classId } }))), halfDayWeight) ?? 0;

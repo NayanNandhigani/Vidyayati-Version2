@@ -845,20 +845,28 @@ popup) and weekly offs in **Settings → Academic Calendar**.
 
 Nayan's decisions are in `docs/PROJECT-RULES.md` section 6. How it works:
 
-- `lib/fee-dues.ts` (pure) turns a student's instalments, added fees and
-  the late fine rule into one list of dues. The Fees page, student
+- `lib/fee-dues.ts` (pure) turns a student's instalments and added fees
+  into one list of dues. The Fees page, student
   profile, parent view, Reports and the payment action all use it, so
   they can't disagree. Don't total fees any other way.
-- `lib/fee-sync.ts` stores each term's discount share, the day it was
-  cleared and the fine fixed that day. Call `syncStudentFees` after any
-  change to a discount, payment or instalment.
+- `lib/fee-sync.ts` stores each term's discount share. Call
+  `syncStudentDiscounts` after any change to a discount, payment or
+  instalment.
+- The Fee Structure page shows the rupee price of every instalment
+  (Nayan, 2026-12-22): one row for Tuition, one row per bus route for
+  Transport. It uses the same split functions as billing.
+- There are no automatic late fines (Nayan, 2026-12-22). The daily late
+  fine and its settings are gone; a fine is added by hand as a fee.
+  `schools.fee_late_fine_per_day` and `fee_late_fine_grace_days` remain
+  in the database but nothing reads them.
 - `lib/fee-discounts.ts` spreads a discount. A term already cleared keeps
   the discount it was cleared with; removing the discount makes the
   difference owed again.
-- `fee_payments` rows are for a term, a term's late fine (`is_late_fine`)
-  or an added fee (`fee_adjustment_id`), so `fee_instalment_id` can now
-  be null.
+- `fee_payments` rows are for a term or an added fee
+  (`fee_adjustment_id`), so `fee_instalment_id` can now be null.
 - A Tuition or Transport discount belongs to one academic year and does
   not carry into the next.
 - Instalments from any other old plan head are left exactly as they are.
-- Migration `20261222120000_fee_dues_payments_discounts` is additive only.
+- Migration `20261222120000_fee_dues_payments_discounts` adds columns;
+  `20261222130000_no_automatic_late_fines` drops the four late fine
+  columns it added, which were never used.

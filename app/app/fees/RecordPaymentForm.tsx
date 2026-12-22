@@ -2,23 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { formatINR } from "@/lib/format";
-import { formatIST, parseDateOnly, todayIST } from "@/lib/ist";
+import { formatIST, todayIST } from "@/lib/ist";
 import { friendlyError } from "@/lib/friendly-error";
 import { unwrap } from "@/lib/unwrap";
 import { toast } from "@/components/Toaster";
-import { lateFineFor, round2, type Due, type FineRule } from "@/lib/fee-dues";
+import { round2, type Due } from "@/lib/fee-dues";
 import { recordPayment } from "./actions";
-import { waiveLateFine } from "./depth-actions";
-
-/** What is owed on a line if the money was received on `paidOn`: a fine that is still growing depends on that date. */
-function owedOn(due: Due, paidOn: string, rule: FineRule): number {
-  const on = parseDateOnly(paidOn);
-  if (due.kind !== "fine" || !due.growing || !on) return due.outstanding;
-  return Math.max(0, round2(lateFineFor(new Date(`${due.date}T00:00:00.000Z`), on, rule) - due.waived - due.paid));
-}
 
 /** Staff tick what the payment is for; each ticked line starts at its full outstanding amount and can be lowered for a part payment. */
-export default function RecordPaymentForm({ studentId, dues, fineRule, isAdmin, onDone }: { studentId: string; dues: Due[]; fineRule: FineRule; isAdmin: boolean; onDone: () => void }) {
+export default function RecordPaymentForm({ studentId, dues, onDone }: { studentId: string; dues: Due[]; onDone: () => void }) {
   const [pending, startTransition] = useTransition();
   // Ticked lines only. "" means the untouched default: everything owed.
   const [ticked, setTicked] = useState<Record<string, string>>({});
@@ -27,8 +19,8 @@ export default function RecordPaymentForm({ studentId, dues, fineRule, isAdmin, 
   const [paidOn, setPaidOn] = useState(todayIST());
   const [error, setError] = useState<string | null>(null);
 
-  const open = dues.map((d) => ({ ...d, owed: owedOn(d, paidOn, fineRule) })).filter((d) => d.owed > 0);
-  const lines = open.filter((d) => d.key in ticked).map((d) => ({ key: d.key, amount: ticked[d.key] === "" ? d.owed : Number(ticked[d.key]) }));
+  const open = dues.filter((d) => d.outstanding > 0);
+  const lines = open.filter((d) => d.key in ticked).map((d) => ({ key: d.key, amount: ticked[d.key] === "" ? d.outstanding : Number(ticked[d.key]) }));
   const total = round2(lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0));
 
   function toggle(key: string) {
@@ -54,18 +46,7 @@ export default function RecordPaymentForm({ studentId, dues, fineRule, isAdmin, 
     });
   }
 
-  function waive(due: Due) {
-    if (!confirm(`Waive ${formatINR(due.outstanding)} (${due.label})?`)) return;
-    startTransition(async () => {
-      try {
-        unwrap(await waiveLateFine(due.id));
-      } catch (e) {
-        toast.error(friendlyError(e));
-      }
-    });
-  }
-
-  if (dues.every((d) => d.outstanding <= 0)) return <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing is owed by this student.</div>;
+  if (open.length === 0) return <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing is owed by this student.</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -81,26 +62,20 @@ export default function RecordPaymentForm({ studentId, dues, fineRule, isAdmin, 
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, overflowWrap: "anywhere" }}>{d.label}</span>
                     <span style={{ display: "block", fontSize: 10.5, color: d.overdue ? "var(--critical)" : "var(--muted)" }}>
-                      {formatINR(d.owed)} owed
+                      {formatINR(d.outstanding)} owed
                       {d.kind === "term" && ` · ${d.overdue ? "was due" : "due"} ${formatIST(d.date, { day: "2-digit", month: "short" })}`}
-                      {d.growing && " · grows daily until the term is paid"}
                     </span>
                   </span>
                 </label>
-                {d.kind === "fine" && isAdmin && !on && (
-                  <button type="button" onClick={() => waive(d)} disabled={pending} style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, fontWeight: 700, color: "var(--critical)", cursor: "pointer" }}>
-                    Waive
-                  </button>
-                )}
                 {on && (
                   <input
                     className="in mono"
                     type="number"
                     min={0}
-                    max={d.owed}
+                    max={d.outstanding}
                     step="any"
                     aria-label={`Amount for ${d.label}`}
-                    value={ticked[d.key] === "" ? String(d.owed) : ticked[d.key]}
+                    value={ticked[d.key] === "" ? String(d.outstanding) : ticked[d.key]}
                     onChange={(e) => setTicked((prev) => ({ ...prev, [d.key]: e.target.value === "" ? "0" : e.target.value }))}
                     style={{ width: 92, fontSize: 12, padding: "4px 6px", textAlign: "right" }}
                   />

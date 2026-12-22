@@ -186,7 +186,7 @@ export async function canViewExamResults(examId: string, studentId: string): Pro
   if (school.resultsLockUntilFeesCleared) {
     const [instalments, payments] = await Promise.all([
       sdb.feeInstalment.findMany({ where: { studentId } }),
-      sdb.feePayment.findMany({ where: { studentId, isLateFine: false, feeInstalmentId: { not: null } } }),
+      sdb.feePayment.findMany({ where: { studentId, feeInstalmentId: { not: null } } }),
     ]);
     const totalDue = instalments.reduce((s, f) => s + Number(f.amount) - Number(f.discountAmount), 0);
     const totalPaid = payments.reduce((s, p) => s + Number(p.amount), 0);

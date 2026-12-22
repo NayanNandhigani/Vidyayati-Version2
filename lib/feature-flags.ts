@@ -99,8 +99,8 @@ export const FEATURE_REGISTRY = {
   },
   "fees.discountsAndFines": {
     module: "Fees",
-    label: "Discount rules & late-fee calculation",
-    description: "Scholarship/sibling discount rules and automatic late-fee calculation on overdue fees.",
+    label: "Fee discounts",
+    description: "Scholarship, sibling and other discounts on the fee you choose.",
   },
   "fees.gstReceipts": {
     module: "Fees",

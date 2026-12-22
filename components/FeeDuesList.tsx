@@ -3,7 +3,7 @@ import { formatINR } from "@/lib/format";
 import { formatIST } from "@/lib/ist";
 import type { Due } from "@/lib/fee-dues";
 
-/** A student's fees line by line (terms, added fees, late fines) with what is paid and owed on each. Used on the student profile and the parent's Fees page. */
+/** A student's fees line by line (terms and added fees) with what is paid and owed on each. Used on the student profile and the parent's Fees page. */
 export default function FeeDuesList({ dues }: { dues: Due[] }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -11,11 +11,9 @@ export default function FeeDuesList({ dues }: { dues: Due[] }) {
         const paid = d.outstanding <= 0;
         const style = FEE_STATUS_STYLE[paid ? "PAID" : d.overdue ? "OVERDUE" : "PENDING"];
         const notes = [
-          d.discount > 0 && `${formatINR(d.discount)} discount`,
-          d.waived > 0 && `${formatINR(d.waived)} waived`,
+          d.discount > 0 && `${formatINR(d.discount)} waived`,
           !paid && d.paid > 0 && `${formatINR(d.paid)} paid`,
           !paid && d.kind === "term" && `Due ${formatIST(d.date, { day: "2-digit", month: "short", year: "numeric" })}`,
-          !paid && d.kind === "fine" && d.growing && "Grows daily until the term is paid",
         ].filter(Boolean);
         return (
           <div key={d.key} className="m-row" style={{ display: "grid", gridTemplateColumns: "1.6fr 0.9fr auto", alignItems: "center", gap: 10, padding: "10px 12px", background: "var(--paper)", borderRadius: 8, boxShadow: d.overdue ? "inset 3px 0 0 var(--critical)" : undefined }}>
@@ -27,7 +25,7 @@ export default function FeeDuesList({ dues }: { dues: Due[] }) {
               {formatINR(d.net)}
             </div>
             <span className="pill" style={{ background: style.bg, color: style.fg }}>
-              {paid && d.waived > 0 && d.paid === 0 ? "Waived" : style.label}
+              {style.label}
             </span>
           </div>
         );

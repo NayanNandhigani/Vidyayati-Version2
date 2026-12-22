@@ -198,7 +198,7 @@ function formatValue(field: string, raw: string, names: Map<string, string>): st
   if (field === "classIds") return raw.split(",").map((id) => names.get(id) ?? "Deleted class").join(", ");
   if ((field === "dayType" || field === "appliesTo") && HOLIDAY_VALUE[raw]) return HOLIDAY_VALUE[raw]!;
   if (ATTENDANCE[raw]) return ATTENDANCE[raw]!;
-  if (/^(amount|chargedFee|actualFee|value|cost|feeAmount|discountAmount|lateFineAmount|lateFineWaived)$/i.test(field) && Number.isFinite(Number(raw))) return formatINR(Number(raw));
+  if (/^(amount|chargedFee|actualFee|value|cost|feeAmount|discountAmount)$/i.test(field) && Number.isFinite(Number(raw))) return formatINR(Number(raw));
   const d = /^\w{3} \w{3} \d{2} \d{4}/.test(raw) || /^\d{4}-\d{2}-\d{2}T/.test(raw) ? new Date(raw) : null;
   if (d && !Number.isNaN(d.getTime())) return formatDateIST(d);
   return raw;

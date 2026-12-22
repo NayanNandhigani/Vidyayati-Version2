@@ -1,21 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildDues, checkPaymentLines, lateFineFor, paymentLabel, splitProportionally, totalDues, type InstalmentInput } from "@/lib/fee-dues";
+import { buildDues, checkPaymentLines, paymentLabel, splitProportionally, totalDues, transportTermAmounts, type InstalmentInput } from "@/lib/fee-dues";
 import { computeDiscountAmount, spreadDiscount } from "@/lib/fee-discounts";
 
 const day = (d: string) => new Date(`${d}T00:00:00.000Z`);
-const rule = { perDay: 10, graceDays: 5 };
+const today = day("2026-06-16");
 const term = (over: Partial<InstalmentInput> = {}): InstalmentInput => ({
   id: "t1",
   amount: 10000,
   discountAmount: 0,
-  settledOn: null,
-  lateFineAmount: 0,
-  lateFineWaived: 0,
   feeStructure: { head: "Tuition", term: "Term 1", dueDate: day("2026-06-01") },
   payments: [],
   ...over,
 });
-const fineOf = (t: InstalmentInput, asOf: string, r = rule) => buildDues([t], [], r, day(asOf)).find((d) => d.kind === "fine");
 
 describe("route fee per year", () => {
   it("costs the same for the year however many terms the class has", () => {
@@ -23,41 +19,35 @@ describe("route fee per year", () => {
       expect(splitProportionally(12000, weights).reduce((a, b) => a + b, 0)).toBe(12000);
     }
   });
+  it("splits the route fee by the plan, equally when the plan has no amounts, and uses the plan when the route has no fee", () => {
+    expect(transportTermAmounts(12000, [1, 2])).toEqual([4000, 8000]);
+    expect(transportTermAmounts(12000, [0, 0])).toEqual([6000, 6000]);
+    expect(transportTermAmounts(null, [500, 700])).toEqual([500, 700]);
+  });
 });
 
-describe("late fine", () => {
-  it("starts after the grace days", () => {
-    expect(lateFineFor(day("2026-06-01"), day("2026-06-06"), rule)).toBe(0);
-    expect(lateFineFor(day("2026-06-01"), day("2026-06-07"), rule)).toBe(10);
+describe("dues", () => {
+  it("an overdue term never owes more than its own amount: there are no automatic fines", () => {
+    expect(totalDues(buildDues([term()], [], day("2027-05-31")))).toMatchObject({ total: 10000, pending: 10000, hasOverdue: true });
   });
-  it("grows while the term is unpaid and stays fixed once it is cleared", () => {
-    expect(fineOf(term(), "2026-06-16")).toMatchObject({ outstanding: 100, growing: true });
-    const cleared = term({ payments: [{ amount: 10000, isLateFine: false }], settledOn: day("2026-06-16"), lateFineAmount: 100 });
-    expect(fineOf(cleared, "2026-12-01")).toMatchObject({ outstanding: 100, growing: false });
+  it("a term paid at its discounted amount is cleared, however late", () => {
+    const t = term({ discountAmount: 1000, payments: [{ amount: 9000 }] });
+    expect(buildDues([t], [], day("2027-05-31"))).toMatchObject([{ net: 9000, outstanding: 0, overdue: false }]);
   });
-  it("a term cleared with a discount's help stops the fine too", () => {
-    const t = term({ discountAmount: 1000, payments: [{ amount: 9000, isLateFine: false }], settledOn: day("2026-06-16"), lateFineAmount: 100 });
-    const dues = buildDues([t], [], rule, day("2026-12-01"));
-    expect(dues[0]).toMatchObject({ kind: "term", net: 9000, outstanding: 0, overdue: false });
-    expect(dues[1]).toMatchObject({ kind: "fine", outstanding: 100 });
+  it("adds up what was waived across terms and added fees", () => {
+    const exam = { id: "e1", description: "Exam fee", amount: 2000, discountAmount: 500, addedOn: day("2026-06-10"), payments: [] };
+    expect(totalDues(buildDues([term({ discountAmount: 1000 })], [exam], today))).toMatchObject({ total: 10500, discount: 1500, pending: 10500 });
   });
-  it("is cleared by paying or waiving it, without touching the term", () => {
-    const base = { settledOn: day("2026-06-16"), lateFineAmount: 100 };
-    const paid = term({ ...base, payments: [{ amount: 10000, isLateFine: false }, { amount: 100, isLateFine: true }] });
-    expect(totalDues(buildDues([paid], [], rule, day("2026-12-01")))).toMatchObject({ total: 10100, paid: 10100, pending: 0 });
-    const waived = term({ ...base, lateFineWaived: 100, payments: [{ amount: 10000, isLateFine: false }] });
-    expect(totalDues(buildDues([waived], [], rule, day("2026-12-01")))).toMatchObject({ total: 10000, pending: 0 });
-  });
-  it("a fine payment never counts toward the term", () => {
-    const t = term({ payments: [{ amount: 50, isLateFine: true }] });
-    expect(buildDues([t], [], rule, day("2026-06-16")).map((d) => d.outstanding)).toEqual([10000, 50]);
+  it("a fine added by hand is one more fee", () => {
+    const fine = { id: "f1", description: "Fine", amount: 200, discountAmount: 0, addedOn: day("2026-06-10"), payments: [{ amount: 50 }] };
+    expect(totalDues(buildDues([term()], [fine], today))).toMatchObject({ total: 10200, paid: 50, pending: 10150 });
   });
 });
 
 describe("payment lines", () => {
-  const dues = buildDues([term()], [{ id: "a1", description: "Exam fee", amount: 2000, discountAmount: 0, addedOn: day("2026-05-01"), payments: [] }], rule, day("2026-06-16"));
-  it("accepts terms, added fees and fines together", () => {
-    expect(checkPaymentLines(dues, [{ key: "term:t1", amount: 10000 }, { key: "added:a1", amount: 500 }, { key: "fine:t1", amount: 100 }])).toBeNull();
+  const dues = buildDues([term()], [{ id: "a1", description: "Exam fee", amount: 2000, discountAmount: 0, addedOn: day("2026-05-01"), payments: [] }], today);
+  it("accepts terms and added fees together", () => {
+    expect(checkPaymentLines(dues, [{ key: "term:t1", amount: 10000 }, { key: "added:a1", amount: 500 }])).toBeNull();
   });
   it("refuses nothing ticked, too much, zero, repeats and unknown lines", () => {
     expect(checkPaymentLines(dues, [])).toMatch(/Tick at least one/);
@@ -65,13 +55,12 @@ describe("payment lines", () => {
     expect(checkPaymentLines(dues, [{ key: "added:a1", amount: 0 }])).toMatch(/more than ₹0/);
     expect(checkPaymentLines(dues, [{ key: "added:a1", amount: NaN }])).toMatch(/more than ₹0/);
     expect(checkPaymentLines(dues, [{ key: "added:a1", amount: 1000 }, { key: "added:a1", amount: 1000 }])).toMatch(/listed twice/);
-    expect(checkPaymentLines(dues, [{ key: "term:other", amount: 1 }])).toMatch(/isn't owed/);
+    expect(checkPaymentLines(dues, [{ key: "term:other", amount: 1 }])).toMatch(/has changed/);
   });
   it("names what a payment was for", () => {
     const feeInstalment = { feeStructure: { head: "Tuition", term: "Term 1" } };
-    expect(paymentLabel({ isLateFine: false, feeInstalment, feeAdjustment: null })).toBe("Tuition · Term 1");
-    expect(paymentLabel({ isLateFine: true, feeInstalment, feeAdjustment: null })).toBe("Late fine · Tuition · Term 1");
-    expect(paymentLabel({ isLateFine: false, feeInstalment: null, feeAdjustment: { description: "Exam fee" } })).toBe("Exam fee");
+    expect(paymentLabel({ feeInstalment, feeAdjustment: null })).toBe("Tuition · Term 1");
+    expect(paymentLabel({ feeInstalment: null, feeAdjustment: { description: "Exam fee" } })).toBe("Exam fee");
   });
 });
 

@@ -19,7 +19,6 @@ import Avatar from "@/components/Avatar";
 import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
 import { setStudentPhoto } from "../../settings/id-card-actions";
 import { buildDues, round2, totalDues } from "@/lib/fee-dues";
-import { loadFineRule } from "@/lib/fee-sync";
 import { passwordStatus } from "@/lib/initial-password-value";
 
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -67,7 +66,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
 
   // Plain numbers only: Prisma Decimals can't be passed to the client
   // component below.
-  const dues = buildDues(student.feeInstalments, student.feeAdjustments, await loadFineRule(sdb, session!.user.schoolId!), todayISTDate());
+  const dues = buildDues(student.feeInstalments, student.feeAdjustments, todayISTDate());
   const feeTotals = totalDues(dues);
   const classFeeDefault = currentYear
     ? await sdb.classFeeDefault.findUnique({ where: { yearId_grade: { yearId: currentYear.id, grade: student.class.grade } } })

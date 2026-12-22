@@ -69,8 +69,8 @@ improve how it's built without damaging it.
 | Transport fees | **Each route bills its own fee, and that fee is for the whole year.** It is split over the class's Transport terms, so everyone on a route pays the same total. If a route has no fee set, the plan's amounts are used. | 2026-12-13, per year 2026-12-22 |
 | Class fees | **A class plan has only Tuition and Transport.** The class fee is the yearly Tuition fee. | 2026-12-22 |
 | Any other fee | **Added to the student by name and amount** (Fees → Add fee), for one student, several or a whole class. There are no preset heads such as Exam, Admission or Hostel. | 2026-12-22 |
-| Payments | **Staff choose what each payment is for**: terms, added fees and late fines, in full or in part. | 2026-12-22 |
-| Late fines | A fine stops growing the day its term is paid and **stays owed until it is paid or a School Admin waives it**. | 2026-12-22 |
+| Payments | **Staff choose what each payment is for**: terms and added fees, in full or in part. | 2026-12-22 |
+| Fines | **There are no automatic fines or late fees.** A school that wants to fine a student adds it by hand as a fee. | 2026-12-22 |
 | Discounts | **The user picks which fee a discount reduces** (Tuition, Transport or an added fee). It is spread over that fee's unpaid terms and counts toward clearing them. | 2026-12-22 |
 | Bus seats | **Each route has a trip number.** Routes on the same vehicle **and** trip share its seats; a different trip gets the full seat count. Existing routes are Trip 1. | 2026-12-13 |
 | Leavers' fees | **Students who leave (Transferred-out, Inactive, Alumni) and still owe fees stay in the fee records**: listed on the Fees page tagged "Left", counted in totals and CSV exports. | 2026-12-13 |

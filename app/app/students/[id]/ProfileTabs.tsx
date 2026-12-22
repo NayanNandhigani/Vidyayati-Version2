@@ -309,8 +309,9 @@ export default function ProfileTabs({
         {tab === "Fees" && (
           <>
             <StudentFeeAllocationPanel studentId={student.id} actualFee={actualFee} chargedFee={chargedFee} isAdmin={isAdmin} />
-            <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 16 }}>
-              <StatBox label="Total fee" value={formatINR(feeTotals.total)} />
+            <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10, marginBottom: 16 }}>
+              <StatBox label="Total fee before waiver" value={formatINR(feeTotals.total + feeTotals.discount)} />
+              <StatBox label="Waived" value={formatINR(feeTotals.discount)} />
               <StatBox label="Paid" value={formatINR(feeTotals.paid)} color="var(--good)" />
               <StatBox label="Due" value={formatINR(feeTotals.pending)} color="var(--warn)" />
             </div>

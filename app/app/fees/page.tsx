@@ -7,7 +7,6 @@ import { todayISTDate } from "@/lib/ist";
 import { feeStatusFor } from "@/lib/academic";
 import { hasFeature } from "@/lib/feature-flags";
 import { buildDues, paymentLabel, round2, totalDues } from "@/lib/fee-dues";
-import { loadFineRule } from "@/lib/fee-sync";
 import FeeDuesList from "@/components/FeeDuesList";
 import FeesView from "./FeesView";
 import FeeSettingsPanel from "./FeeSettingsPanel";
@@ -23,13 +22,12 @@ export default async function FeesPage() {
   }
 
   // Independent reads run together (QA BUG-28).
-  const [accessLevel, currentYear, showDiscounts, showGst, school, fineRule] = await Promise.all([
+  const [accessLevel, currentYear, showDiscounts, showGst, school] = await Promise.all([
     requireModuleAccess("Fees", "VIEW"),
     sdb.academicYear.findFirst({ where: { isCurrent: true } }),
     hasFeature(session!.user.schoolId, "fees.discountsAndFines"),
     hasFeature(session!.user.schoolId, "fees.gstReceipts"),
-    sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { feeLateFinePerDay: true, feeLateFineGraceDays: true, gstNumber: true, gstRatePercent: true } }),
-    loadFineRule(sdb, session!.user.schoolId!),
+    sdb.school.findUnique({ where: { id: session!.user.schoolId! }, select: { gstNumber: true, gstRatePercent: true } }),
   ]);
   const canEdit = accessLevel === "EDIT";
 
@@ -57,7 +55,7 @@ export default async function FeesPage() {
 
   const rows = students.map((s) => {
     const leftLabel = s.status === "ACTIVE" ? null : LEFT_LABEL[s.status];
-    const dues = buildDues(s.feeInstalments, s.feeAdjustments, fineRule, today);
+    const dues = buildDues(s.feeInstalments, s.feeAdjustments, today);
     const totals = totalDues(dues);
     return {
       id: s.id,
@@ -86,12 +84,8 @@ export default async function FeesPage() {
         <div className="disp" style={{ fontSize: 21 }}>
           Fees {currentYear && <span style={{ fontSize: 14, fontWeight: 500, color: "var(--faint)" }}>· {currentYear.label}</span>}
         </div>
-        {canEdit && (showDiscounts || showGst) && (
+        {canEdit && showGst && (
           <FeeSettingsPanel
-            showLateFine={showDiscounts}
-            showGst={showGst}
-            latePerDay={school?.feeLateFinePerDay ? Number(school.feeLateFinePerDay) : null}
-            lateGraceDays={school?.feeLateFineGraceDays ?? null}
             gstNumber={school?.gstNumber ?? null}
             gstRatePercent={school?.gstRatePercent ? Number(school.gstRatePercent) : null}
           />
@@ -114,7 +108,7 @@ export default async function FeesPage() {
         </div>
       )}
 
-      <FeesView fineRule={fineRule} isAdmin={session!.user.role === "SCHOOL_ADMIN"} rows={rows} canEdit={canEdit} showDiscounts={showDiscounts} showGst={showGst} gstNumber={school?.gstNumber ?? null} gstRatePercent={school?.gstRatePercent ? Number(school.gstRatePercent) : null} />
+      <FeesView rows={rows} canEdit={canEdit} showDiscounts={showDiscounts} showGst={showGst} gstNumber={school?.gstNumber ?? null} gstRatePercent={school?.gstRatePercent ? Number(school.gstRatePercent) : null} />
     </div>
   );
 }
@@ -169,7 +163,6 @@ async function ParentFeesView() {
   });
 
   const students = parent?.studentLinks.map((l) => l.student) ?? [];
-  const fineRule = await loadFineRule(sdb, session!.user.schoolId!);
   const today = todayISTDate();
 
   return (
@@ -179,7 +172,7 @@ async function ParentFeesView() {
       </div>
       {students.length === 0 && <div style={{ color: "var(--muted)" }}>No students linked to your account.</div>}
       {students.map((s) => {
-        const dues = buildDues(s.feeInstalments, s.feeAdjustments, fineRule, today);
+        const dues = buildDues(s.feeInstalments, s.feeAdjustments, today);
         const totals = totalDues(dues);
         return (
           <div key={s.id} className="card" style={{ padding: 20 }}>

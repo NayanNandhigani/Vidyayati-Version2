@@ -8,8 +8,8 @@ import { requireModuleAccess } from "@/lib/permissions";
 import { studentName } from "@/lib/format";
 import { UserError, runAction } from "@/lib/action-result";
 import { buildDues, checkPaymentLines, round2, type PaymentLine } from "@/lib/fee-dues";
-import { loadFineRule, syncStudentFees } from "@/lib/fee-sync";
-import { isFutureDateIST, parseDateOnly } from "@/lib/ist";
+import { syncStudentDiscounts } from "@/lib/fee-sync";
+import { isFutureDateIST, parseDateOnly, todayISTDate } from "@/lib/ist";
 
 const METHODS = ["Bank Transfer", "UPI", "Cash", "Cheque", "Card"];
 
@@ -33,7 +33,6 @@ export async function recordPayment(input: { studentId: string; lines: PaymentLi
     const sdb = await getScopedDb();
     const student = await sdb.student.findUnique({ where: { id: input.studentId }, include: { class: true } });
     if (!student) throw new UserError("This student no longer exists. Please refresh the page.");
-    const rule = await loadFineRule(sdb, schoolId);
 
     await sdb.$transaction(async (tx) => {
       // Two people recording for the same student at once take turns, so
@@ -43,7 +42,7 @@ export async function recordPayment(input: { studentId: string; lines: PaymentLi
         tx.feeInstalment.findMany({ where: { studentId: student.id }, include: { feeStructure: true, payments: true } }),
         tx.feeAdjustment.findMany({ where: { studentId: student.id }, include: { payments: true } }),
       ]);
-      const dues = buildDues(instalments, adjustments, rule, paidOn);
+      const dues = buildDues(instalments, adjustments, todayISTDate());
       const problem = checkPaymentLines(dues, lines);
       if (problem) throw new UserError(problem);
 
@@ -53,8 +52,7 @@ export async function recordPayment(input: { studentId: string; lines: PaymentLi
         await tx.feePayment.create({
           data: scopedCreateData<Prisma.FeePaymentUncheckedCreateInput>({
             studentId: student.id,
-            feeInstalmentId: due.kind === "added" ? null : due.id,
-            isLateFine: due.kind === "fine",
+            feeInstalmentId: due.kind === "term" ? due.id : null,
             feeAdjustmentId: due.kind === "added" ? due.id : null,
             amount: line.amount,
             method: input.method,
@@ -74,7 +72,7 @@ export async function recordPayment(input: { studentId: string; lines: PaymentLi
           amount: round2(lines.reduce((s, l) => s + l.amount, 0)),
         }),
       });
-      await syncStudentFees(tx, student.id, rule, paidOn);
+      await syncStudentDiscounts(tx, student.id);
     }, { timeout: 20_000 });
 
     revalidatePath("/app/fees");

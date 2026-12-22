@@ -53,7 +53,7 @@ export default function AddFeeModal({ students, preselected, onClose }: { studen
   }
 
   return (
-    <Modal title="Add a fee" subtitle="For anything other than Tuition and Transport, such as Exam or Hostel." onClose={onClose} width={520}>
+    <Modal title="Add a fee" subtitle="For anything other than Tuition and Transport, such as Exam, Hostel or a fine." onClose={onClose} width={520}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 10 }}>
           <label className="field">

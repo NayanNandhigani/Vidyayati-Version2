@@ -6,7 +6,7 @@ import { toast } from "@/components/Toaster";
 import { unwrap } from "@/lib/unwrap";
 import { friendlyError } from "@/lib/friendly-error";
 import type { DiscountKind, DiscountValueType } from "@prisma/client";
-import type { Due, FineRule } from "@/lib/fee-dues";
+import type { Due } from "@/lib/fee-dues";
 import AddFeeModal from "./AddFeeModal";
 import RecordPaymentForm from "./RecordPaymentForm";
 import { addFeeDiscount, removeFeeAdjustment, removeFeeDiscount } from "./depth-actions";
@@ -53,8 +53,6 @@ function formatINR(n: number) {
 export default function FeesView({
   rows,
   canEdit,
-  isAdmin,
-  fineRule,
   showDiscounts,
   showGst,
   gstNumber,
@@ -62,8 +60,6 @@ export default function FeesView({
 }: {
   rows: Row[];
   canEdit: boolean;
-  isAdmin: boolean;
-  fineRule: FineRule;
   showDiscounts: boolean;
   showGst: boolean;
   gstNumber: string | null;
@@ -246,7 +242,7 @@ export default function FeesView({
                 )}
               </div>
 
-              <RecordPaymentForm key={selected.id} studentId={selected.id} dues={selected.dues} fineRule={fineRule} isAdmin={isAdmin} onDone={() => select(null)} />
+              <RecordPaymentForm key={selected.id} studentId={selected.id} dues={selected.dues} onDone={() => select(null)} />
 
               <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>

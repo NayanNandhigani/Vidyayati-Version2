@@ -111,8 +111,8 @@ model School {
   consecutiveAbsenceAlertDays     Int?     @map("consecutive_absence_alert_days") // flag a student after this many consecutive ABSENT days; null = not configured
   resultsLockUntilFeesCleared     Boolean  @default(false) @map("results_lock_until_fees_cleared") // when true, a parent with outstanding fees sees a "clear dues to view" notice instead of marks, even after resultReleaseAt has passed
   homeworkGraceDays               Int?     @map("homework_grace_days") // a submission after the due date is only *displayed* as late once this many days have passed — purely a display computation, the stored SubmissionStatus (still manually cycled by the teacher) is untouched
-  feeLateFinePerDay               Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // flat fine added per day overdue, computed at display/payment time — never rewrites FeeStructure.amount
-  feeLateFineGraceDays            Int?     @map("fee_late_fine_grace_days") // days past due before the fine starts accruing
+  feeLateFinePerDay               Decimal? @map("fee_late_fine_per_day") @db.Decimal(10, 2) // unused since 2026-12-22: there are no automatic late fines
+  feeLateFineGraceDays            Int?     @map("fee_late_fine_grace_days") // unused, see feeLateFinePerDay
   gstNumber                       String?  @map("gst_number")
   gstRatePercent                  Decimal? @map("gst_rate_percent") @db.Decimal(5, 2)
   accountsApprovalThreshold       Decimal? @map("accounts_approval_threshold") @db.Decimal(12, 2) // a manual transaction at or above this amount needs a second admin's approval before posting; null = feature not configured
@@ -2025,14 +2025,9 @@ model FeeInstalment {
   amount         Decimal      @db.Decimal(12, 2)
   createdAt      DateTime     @default(now()) @map("created_at")
 
-  // Kept in step by lib/fee-sync.ts, never edited directly: what discounts
-  // take off this term, the day it was fully cleared (null while anything is
-  // owed), and the late fine fixed on that day. While the term is unpaid the
-  // fine is worked out live instead (lib/fee-dues.ts).
-  discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(12, 2)
-  settledOn      DateTime? @map("settled_on")
-  lateFineAmount Decimal   @default(0) @map("late_fine_amount") @db.Decimal(12, 2)
-  lateFineWaived Decimal   @default(0) @map("late_fine_waived") @db.Decimal(12, 2)
+  // What discounts take off this term. Kept in step by lib/fee-sync.ts,
+  // never edited directly.
+  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(12, 2)
 
   payments FeePayment[]
 
@@ -2053,12 +2048,10 @@ model FeePayment {
   school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   studentId       String           @map("student_id")
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  // A payment is for exactly one of: a term (feeInstalmentId), that term's
-  // late fine (feeInstalmentId + isLateFine), or an added fee
-  // (feeAdjustmentId).
+  // A payment is for exactly one of: a term (feeInstalmentId) or an added
+  // fee (feeAdjustmentId).
   feeInstalmentId String?          @map("fee_instalment_id")
   feeInstalment   FeeInstalment?   @relation(fields: [feeInstalmentId], references: [id], onDelete: Cascade)
-  isLateFine      Boolean          @default(false) @map("is_late_fine")
   feeAdjustmentId String?          @map("fee_adjustment_id")
   feeAdjustment   FeeAdjustment?   @relation(fields: [feeAdjustmentId], references: [id], onDelete: NoAction)
   amount          Decimal          @db.Decimal(12, 2)

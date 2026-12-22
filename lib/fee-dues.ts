@@ -1,34 +1,30 @@
-// What a student owes, line by line: plan terms (Tuition, Transport), fees
-// added to the student, and late fines. Pure functions with no database
+// What a student owes, line by line: plan terms (Tuition, Transport) and
+// fees added to the student. There are no automatic late fines: a school adds
+// a fine by hand like any other fee. Pure functions with no database
 // access, shared by the Fees page, the student profile, the parent view and
 // the payment action, so every screen shows the same figures. Safe to import
 // from client components.
 
-export type FineRule = { perDay: number | null; graceDays: number | null };
-
-export type DueKind = "term" | "fine" | "added";
+export type DueKind = "term" | "added";
 
 export type Due = {
-  /** "term:<instalment id>", "fine:<instalment id>" or "added:<adjustment id>" */
+  /** "term:<instalment id>" or "added:<adjustment id>" */
   key: string;
   kind: DueKind;
   id: string;
   label: string;
   /** "Tuition", "Transport", or the added fee's own name. */
   head: string;
-  /** Before any discount or waiver. */
+  /** Before any discount. */
   gross: number;
   discount: number;
-  waived: number;
-  /** What is payable in total: gross less discount and waiver. */
+  /** What is payable in total: gross less discount. */
   net: number;
   paid: number;
   outstanding: number;
   /** "YYYY-MM-DD" the line fell due (a term) or was added (an added fee). */
   date: string;
   overdue: boolean;
-  /** Set on a fine that is still growing because its term isn't cleared. */
-  growing: boolean;
 };
 
 type Num = number | { toString(): string };
@@ -36,11 +32,8 @@ export type InstalmentInput = {
   id: string;
   amount: Num;
   discountAmount: Num;
-  settledOn: Date | null;
-  lateFineAmount: Num;
-  lateFineWaived: Num;
   feeStructure: { head: string; term: string; dueDate: Date };
-  payments: { amount: Num; isLateFine: boolean }[];
+  payments: { amount: Num }[];
 };
 export type AdjustmentInput = { id: string; description: string; amount: Num; discountAmount: Num; addedOn: Date; payments: { amount: Num }[] };
 
@@ -68,54 +61,39 @@ export function splitProportionally(total: number, weights: number[]): number[] 
   });
 }
 
-/** Late fine on a term from its due date to `asOf` (both date-only values): a flat amount per day after the grace days. */
-export function lateFineFor(dueDate: Date, asOf: Date, rule: FineRule): number {
-  if (!rule.perDay) return 0;
-  const days = Math.floor((asOf.getTime() - dueDate.getTime()) / 86_400_000) - (rule.graceDays ?? 0);
-  return days > 0 ? round2(days * rule.perDay) : 0;
+/**
+ * What each Transport term costs a student on a route. The route's fee is
+ * for the whole year (Nayan, 2026-12-22), shared out over the class's
+ * Transport terms, so every student on a route pays the same total however
+ * many terms their class has. A route with no fee set (null) falls back to
+ * the plan's own amounts.
+ */
+export function transportTermAmounts(routeFee: number | null, planAmounts: number[]): number[] {
+  if (routeFee == null) return planAmounts;
+  return splitProportionally(routeFee, planAmounts.some((a) => a > 0) ? planAmounts : planAmounts.map(() => 1));
 }
 
 const sum = (rows: { amount: Num }[]) => round2(rows.reduce((s, r) => s + Number(r.amount), 0));
 
-/** Every line a student has been billed, oldest first, with fines as of `asOf`. Fully settled lines are included (outstanding 0). */
-export function buildDues(instalments: InstalmentInput[], adjustments: AdjustmentInput[], rule: FineRule, asOf: Date): Due[] {
-  const terms: Due[] = [];
-  const fines: Due[] = [];
-  for (const fi of instalments) {
-    const gross = Number(fi.amount);
-    const discount = Number(fi.discountAmount);
+/** Every line a student has been billed, oldest first. `today` decides what is overdue. Fully paid lines are included (outstanding 0). */
+export function buildDues(instalments: InstalmentInput[], adjustments: AdjustmentInput[], today: Date): Due[] {
+  const line = (amount: Num, discountAmount: Num, payments: { amount: Num }[]) => {
+    const gross = Number(amount);
+    const discount = Number(discountAmount);
     const net = Math.max(0, round2(gross - discount));
-    const paid = sum(fi.payments.filter((p) => !p.isLateFine));
-    const outstanding = Math.max(0, round2(net - paid));
-    const date = fi.feeStructure.dueDate.toISOString().slice(0, 10);
-    const label = `${fi.feeStructure.head} · ${fi.feeStructure.term}`;
-    terms.push({ key: `term:${fi.id}`, kind: "term", id: fi.id, label, head: fi.feeStructure.head, gross, discount, waived: 0, net, paid, outstanding, date, overdue: outstanding > 0 && fi.feeStructure.dueDate < asOf, growing: false });
-
-    // Once the term is cleared the fine is the figure fixed that day;
-    // until then it grows with every day.
-    const growing = outstanding > 0;
-    const fine = growing ? lateFineFor(fi.feeStructure.dueDate, asOf, rule) : Number(fi.lateFineAmount);
-    const finePaid = sum(fi.payments.filter((p) => p.isLateFine));
-    const waived = Math.min(Number(fi.lateFineWaived), fine);
-    if (fine > 0 || finePaid > 0) {
-      // Money already taken as a fine always stays on the record, even if
-      // the live figure is now lower.
-      const fineNet = Math.max(finePaid, round2(fine - waived));
-      fines.push({ key: `fine:${fi.id}`, kind: "fine", id: fi.id, label: `Late fine · ${label}`, head: "Late fine", gross: Math.max(fine, finePaid), discount: 0, waived, net: fineNet, paid: finePaid, outstanding: round2(fineNet - finePaid), date, overdue: false, growing });
-    }
-  }
-  const added = adjustments.map((a): Due => {
-    const gross = Number(a.amount);
-    const discount = Number(a.discountAmount);
-    const net = Math.max(0, round2(gross - discount));
-    const paid = sum(a.payments);
-    return { key: `added:${a.id}`, kind: "added", id: a.id, label: a.description, head: a.description, gross, discount, waived: 0, net, paid, outstanding: Math.max(0, round2(net - paid)), date: a.addedOn.toISOString().slice(0, 10), overdue: false, growing: false };
+    const paid = sum(payments);
+    return { gross, discount, net, paid, outstanding: Math.max(0, round2(net - paid)) };
+  };
+  const terms = instalments.map((fi): Due => {
+    const { head, term, dueDate } = fi.feeStructure;
+    const money = line(fi.amount, fi.discountAmount, fi.payments);
+    return { key: `term:${fi.id}`, kind: "term", id: fi.id, label: `${head} · ${term}`, head, ...money, date: dueDate.toISOString().slice(0, 10), overdue: money.outstanding > 0 && dueDate < today };
   });
-  const byDate = (a: Due, b: Due) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label, undefined, { numeric: true });
-  return [...[...terms, ...added].sort(byDate), ...fines.sort(byDate)];
+  const added = adjustments.map((a): Due => ({ key: `added:${a.id}`, kind: "added", id: a.id, label: a.description, head: a.description, ...line(a.amount, a.discountAmount, a.payments), date: a.addedOn.toISOString().slice(0, 10), overdue: false }));
+  return [...terms, ...added].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label, undefined, { numeric: true }));
 }
 
-export type DuesTotals = { total: number; paid: number; pending: number; discount: number; lateFine: number; hasOverdue: boolean };
+export type DuesTotals = { total: number; paid: number; pending: number; discount: number; hasOverdue: boolean };
 
 export function totalDues(dues: Due[]): DuesTotals {
   const add = (pick: (d: Due) => number) => round2(dues.reduce((s, d) => s + pick(d), 0));
@@ -124,7 +102,6 @@ export function totalDues(dues: Due[]): DuesTotals {
     paid: add((d) => d.paid),
     pending: add((d) => d.outstanding),
     discount: add((d) => d.discount),
-    lateFine: add((d) => (d.kind === "fine" ? d.outstanding : 0)),
     hasOverdue: dues.some((d) => d.overdue),
   };
 }
@@ -138,7 +115,7 @@ export function checkPaymentLines(dues: Due[], lines: PaymentLine[]): string | n
   const seen = new Set<string>();
   for (const line of lines) {
     const due = byKey.get(line.key);
-    if (!due) return "One of the ticked fees has changed or isn't owed on that date. Please check the list and try again.";
+    if (!due) return "One of the ticked fees has changed. Please check the list and try again.";
     if (seen.has(line.key)) return `${due.label} is listed twice.`;
     seen.add(line.key);
     if (!Number.isFinite(line.amount) || line.amount <= 0) return `Enter an amount more than ₹0 for ${due.label}.`;
@@ -148,11 +125,8 @@ export function checkPaymentLines(dues: Due[], lines: PaymentLine[]): string | n
   return null;
 }
 
-/** What a recorded payment was for, e.g. "Tuition · Term 1", "Late fine · Tuition · Term 1" or "Lab breakage". */
-export function paymentLabel(p: { isLateFine: boolean; feeInstalment: { feeStructure: { head: string; term: string } } | null; feeAdjustment: { description: string } | null }): string {
-  if (p.feeInstalment) {
-    const term = `${p.feeInstalment.feeStructure.head} · ${p.feeInstalment.feeStructure.term}`;
-    return p.isLateFine ? `Late fine · ${term}` : term;
-  }
+/** What a recorded payment was for, e.g. "Tuition · Term 1" or "Lab breakage". */
+export function paymentLabel(p: { feeInstalment: { feeStructure: { head: string; term: string } } | null; feeAdjustment: { description: string } | null }): string {
+  if (p.feeInstalment) return `${p.feeInstalment.feeStructure.head} · ${p.feeInstalment.feeStructure.term}`;
   return p.feeAdjustment?.description ?? "Fee";
 }

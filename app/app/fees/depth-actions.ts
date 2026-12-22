@@ -7,10 +7,8 @@ import { requireModuleAccess } from "@/lib/permissions";
 import { requireFeature } from "@/lib/feature-flags";
 import type { DiscountKind, DiscountValueType, Prisma } from "@prisma/client";
 import { UserError, requireMoney, requirePercent, runAction } from "@/lib/action-result";
-import { buildDues, round2 } from "@/lib/fee-dues";
-import { loadFineRule, syncStudentFees } from "@/lib/fee-sync";
+import { syncStudentDiscounts } from "@/lib/fee-sync";
 import { PLAN_HEADS } from "@/lib/fee-instalments";
-import { todayISTDate } from "@/lib/ist";
 
 async function schoolId() {
   const session = await auth();
@@ -50,7 +48,6 @@ export async function addFeeDiscount(studentId: string, target: DiscountTarget, 
       yearId = year.id;
     }
 
-    const rule = await loadFineRule(sdb, sid);
     await sdb.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM students WHERE id = ${studentId} AND school_id = ${sid} FOR UPDATE`;
       const given = async () => {
@@ -64,7 +61,7 @@ export async function addFeeDiscount(studentId: string, target: DiscountTarget, 
       await tx.feeDiscount.create({
         data: scopedCreateData<Prisma.FeeDiscountUncheckedCreateInput>({ studentId, kind, valueType, value, note: note.trim() || null, yearId, head: adjustmentId ? null : target, feeAdjustmentId: adjustmentId }),
       });
-      await syncStudentFees(tx, studentId, rule, todayISTDate());
+      await syncStudentDiscounts(tx, studentId);
       if ((await given()) <= before) throw new UserError("Nothing is left to pay on that fee, so a discount can't reduce it.");
     }, { timeout: 20_000 });
     revalidatePath("/app/fees");
@@ -77,12 +74,11 @@ export async function removeFeeDiscount(discountId: string) {
     await requireModuleAccess("Fees", "EDIT");
     const sid = await schoolId();
     const sdb = await getScopedDb();
-    const rule = await loadFineRule(sdb, sid);
     const { studentId } = await sdb.feeDiscount.findUniqueOrThrow({ where: { id: discountId }, select: { studentId: true } });
     await sdb.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM students WHERE id = ${studentId} AND school_id = ${sid} FOR UPDATE`;
       await tx.feeDiscount.delete({ where: { id: discountId } });
-      await syncStudentFees(tx, studentId, rule, todayISTDate());
+      await syncStudentDiscounts(tx, studentId);
     }, { timeout: 20_000 });
     revalidatePath("/app/fees");
     revalidatePath(`/app/students/${studentId}`);
@@ -129,22 +125,6 @@ export async function removeFeeAdjustment(adjustmentId: string) {
   }, "removeFeeAdjustment");
 }
 
-/** Waives whatever is owed today of one term's late fine. School Admin only. If the term is still unpaid, days after today are fined as usual. */
-export async function waiveLateFine(instalmentId: string) {
-  return runAction(async () => {
-    const session = await auth();
-    if (session!.user.role !== "SCHOOL_ADMIN") throw new UserError("Only a School Admin can waive a late fine.");
-    const sdb = await getScopedDb();
-    const rule = await loadFineRule(sdb, await schoolId());
-    const fi = await sdb.feeInstalment.findUniqueOrThrow({ where: { id: instalmentId }, include: { feeStructure: true, payments: true } });
-    const fine = buildDues([fi], [], rule, todayISTDate()).find((d) => d.kind === "fine");
-    if (!fine || fine.outstanding <= 0) throw new UserError("There is no late fine left to waive.");
-    await sdb.feeInstalment.update({ where: { id: instalmentId }, data: { lateFineWaived: round2(Number(fi.lateFineWaived) + fine.outstanding) } });
-    revalidatePath("/app/fees");
-    revalidatePath(`/app/students/${fi.studentId}`);
-  }, "waiveLateFine");
-}
-
 /** A sibling-discount suggestion (10% flat, editable before saving) whenever the student has at least one sibling — reuses Batch 2's sibling detection, doesn't duplicate it. */
 export async function suggestSiblingDiscount(studentId: string) {
   const { getSiblings } = await import("../students/depth-actions");
@@ -152,17 +132,15 @@ export async function suggestSiblingDiscount(studentId: string) {
   return siblings.length > 0;
 }
 
-export async function updateFeeSettings(latePerDay: number | null, lateGraceDays: number | null, gstNumber: string, gstRatePercent: number | null) {
+export async function updateFeeSettings(gstNumber: string, gstRatePercent: number | null) {
   return runAction(async () => {
     const sid = await schoolId();
     await requireModuleAccess("Fees", "EDIT");
-    requireMoney(latePerDay, "Late fine per day");
-    if (lateGraceDays != null && (!Number.isInteger(lateGraceDays) || lateGraceDays < 0)) throw new UserError("Grace days must be a whole number of 0 or more.");
     requirePercent(gstRatePercent, "GST rate");
     const sdb = await getScopedDb();
     await sdb.school.update({
       where: { id: sid },
-      data: { feeLateFinePerDay: latePerDay, feeLateFineGraceDays: lateGraceDays, gstNumber: gstNumber.trim() || null, gstRatePercent },
+      data: { gstNumber: gstNumber.trim() || null, gstRatePercent },
     });
     revalidatePath("/app/fees");
   }, "updateFeeSettings");

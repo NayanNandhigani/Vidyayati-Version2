@@ -1,9 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import type { ScopedDb } from "./tenant-db";
 import { scopedCreateData } from "./tenant-db";
-import { splitProportionally } from "./fee-dues";
-import { loadFineRule, syncStudentFees } from "./fee-sync";
-import { todayISTDate } from "./ist";
+import { splitProportionally, transportTermAmounts } from "./fee-dues";
+import { syncStudentDiscounts } from "./fee-sync";
 
 // The only fees set per class (Nayan, 2026-12-22): Tuition splits the
 // student's charged fee (or the class fee) across its terms; Transport
@@ -23,7 +22,7 @@ export type InstalmentPlanResult = {
 };
 
 async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, opts: { studentId?: string; dryRun: boolean }): Promise<InstalmentPlanResult> {
-  const cls = await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: true, schoolId: true } });
+  const cls = await sdb.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: true } });
   const [structures, classFeeDefault, students] = await Promise.all([
     sdb.feeStructure.findMany({ where: { classId, yearId, head: { in: [...PLAN_HEADS] } }, orderBy: [{ dueDate: "asc" }, { term: "asc" }] }),
     sdb.classFeeDefault.findUnique({ where: { yearId_grade: { yearId, grade: cls.grade } } }),
@@ -75,12 +74,8 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
       const planAmounts = rows.map((r) => Number(r.amount));
       if (head === "Transport") {
         if (!student.transportAssignment) continue;
-        // A route's fee is for the whole year (Nayan, 2026-12-22), shared
-        // out over the class's Transport terms so every student on a route
-        // pays the same total however many terms their class has. A route
-        // with no fee set falls back to the plan's own amounts.
         const routeFee = student.transportAssignment.route.feeAmount;
-        amounts = routeFee != null ? splitProportionally(Number(routeFee), planAmounts.some((a) => a > 0) ? planAmounts : planAmounts.map(() => 1)) : planAmounts;
+        amounts = transportTermAmounts(routeFee != null ? Number(routeFee) : null, planAmounts);
       } else {
         if (effectiveTotal == null) continue; // no charged/actual fee set yet — nothing to bill
         amounts = splitProportionally(effectiveTotal, planAmounts);
@@ -127,11 +122,7 @@ async function computeAndApply(sdb: ScopedDb, classId: string, yearId: string, o
     for (const u of toUpdate) await sdb.feeInstalment.update({ where: { id: u.id }, data: { amount: u.amount } });
 
     // Discounts are a share of the terms, so they follow the new amounts.
-    const discounted = students.filter((st) => st._count.feeDiscounts > 0);
-    if (discounted.length > 0) {
-      const rule = await loadFineRule(sdb, cls.schoolId);
-      for (const st of discounted) await syncStudentFees(sdb, st.id, rule, todayISTDate());
-    }
+    for (const st of students) if (st._count.feeDiscounts > 0) await syncStudentDiscounts(sdb, st.id);
   }
 
   return result;
